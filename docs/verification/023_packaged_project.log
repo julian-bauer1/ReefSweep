@@ -1,0 +1,158 @@
+Building native host tests with: Ninja
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: /workspace/scratch/27213ea803ac/package-check/ReefSweep/build/native
+[1/45] Building C object CMakeFiles/reef_ap_window_tests.dir/tests/native/test_ap_window.c.o
+[2/45] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/cli.c.o
+[3/45] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/zone_json.c.o
+[4/45] Building C object CMakeFiles/reef_features_tests.dir/tests/native/test_features.c.o
+[5/45] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/profiles.c.o
+[6/45] Building C object CMakeFiles/reef_tests.dir/tests/native/test_motion.c.o
+[7/45] Building C object CMakeFiles/reef_manual_tests.dir/tests/native/test_manual.c.o
+[8/45] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/controller.c.o
+[9/45] Building C object CMakeFiles/reefcore.dir/lib/reef_core/src/reef_core/motion_planner.c.o
+[10/45] Building C object CMakeFiles/reef_zone_atomic_tests.dir/tests/native/test_zone_atomic.c.o
+[11/45] Building CXX object CMakeFiles/reef_settings_schema_tests.dir/src/platform/service_profile.cpp.o
+[12/45] Linking C static library libreefcore.a
+[13/45] Building C object CMakeFiles/reef_zones_tests.dir/tests/native/test_zones.c.o
+[14/45] Building C object CMakeFiles/reef_motion_stress_tests.dir/tests/native/test_motion_stress.c.o
+[15/45] Building C object CMakeFiles/reef_live_tuning_tests.dir/tests/native/test_live_tuning.c.o
+[16/45] Building C object CMakeFiles/reef_motor_interface_tests.dir/tests/native/test_motor_interface.c.o
+[17/45] Building C object CMakeFiles/reef_boot_manual_auto_tests.dir/tests/native/test_boot_manual_auto.c.o
+[18/45] Building C object CMakeFiles/reef_zone_json_contract_tests.dir/tests/native/test_zone_json_contract.c.o
+[19/45] Building CXX object CMakeFiles/reef_developer_unlock_tests.dir/tests/native/test_developer_unlock.cpp.o
+[20/45] Linking C static library libreefapp.a
+[21/45] Building C object CMakeFiles/reef_led_pattern_tests.dir/tests/native/test_led_pattern.c.o
+[22/45] Building CXX object CMakeFiles/reef_profile_storage_tests.dir/src/platform/service_profile.cpp.o
+[23/45] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/src/platform/service_profile.cpp.o
+[24/45] Linking C executable reef_ap_window_tests
+[25/45] Linking C executable reef_tests
+[26/45] Linking C executable reef_manual_tests
+[27/45] Linking C executable reef_features_tests
+[28/45] Linking C executable reef_live_tuning_tests
+[29/45] Building C object CMakeFiles/reef_profiles_tests.dir/tests/native/test_profiles.c.o
+[30/45] Linking C executable reef_zones_tests
+[31/45] Linking C executable reef_motor_interface_tests
+[32/45] Linking C executable reef_zone_atomic_tests
+[33/45] Linking C executable reef_motion_stress_tests
+[34/45] Linking C executable reef_boot_manual_auto_tests
+[35/45] Linking C executable reef_zone_json_contract_tests
+[36/45] Linking C executable reef_profiles_tests
+[37/45] Linking CXX executable reef_developer_unlock_tests
+[38/45] Linking C executable reef_led_pattern_tests
+[39/45] Building CXX object CMakeFiles/reef_profile_storage_tests.dir/tests/native/test_profile_storage.cpp.o
+[40/45] Building CXX object CMakeFiles/reef_settings_schema_tests.dir/tests/native/test_settings_schema.cpp.o
+[41/45] Linking CXX executable reef_profile_storage_tests
+[42/45] Linking CXX executable reef_settings_schema_tests
+[43/45] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/src/platform/settings.cpp.o
+[44/45] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/tests/native/test_profiles_http.cpp.o
+[45/45] Linking CXX executable reef_profiles_http_tests
+Test project /workspace/scratch/27213ea803ac/package-check/ReefSweep/build/native
+      Start  1: reef_tests
+ 1/17 Test  #1: reef_tests .......................   Passed    0.00 sec
+      Start  2: reef_manual_tests
+ 2/17 Test  #2: reef_manual_tests ................   Passed    0.00 sec
+      Start  3: reef_ap_window_tests
+ 3/17 Test  #3: reef_ap_window_tests .............   Passed    0.00 sec
+      Start  4: reef_features_tests
+ 4/17 Test  #4: reef_features_tests ..............   Passed    0.00 sec
+      Start  5: reef_live_tuning_tests
+ 5/17 Test  #5: reef_live_tuning_tests ...........   Passed    0.00 sec
+      Start  6: reef_zone_atomic_tests
+ 6/17 Test  #6: reef_zone_atomic_tests ...........   Passed    0.00 sec
+      Start  7: reef_zones_tests
+ 7/17 Test  #7: reef_zones_tests .................   Passed    0.00 sec
+      Start  8: reef_settings_schema_tests
+ 8/17 Test  #8: reef_settings_schema_tests .......   Passed    0.00 sec
+      Start  9: reef_motion_stress_tests
+ 9/17 Test  #9: reef_motion_stress_tests .........   Passed    0.00 sec
+      Start 10: reef_motor_interface_tests
+10/17 Test #10: reef_motor_interface_tests .......   Passed    0.00 sec
+      Start 11: reef_zone_json_contract_tests
+11/17 Test #11: reef_zone_json_contract_tests ....   Passed    0.00 sec
+      Start 12: reef_boot_manual_auto_tests
+12/17 Test #12: reef_boot_manual_auto_tests ......   Passed    0.00 sec
+      Start 13: reef_developer_unlock_tests
+13/17 Test #13: reef_developer_unlock_tests ......   Passed    0.00 sec
+      Start 14: reef_led_pattern_tests
+14/17 Test #14: reef_led_pattern_tests ...........   Passed    0.00 sec
+      Start 15: reef_profiles_tests
+15/17 Test #15: reef_profiles_tests ..............   Passed    0.00 sec
+      Start 16: reef_profile_storage_tests
+16/17 Test #16: reef_profile_storage_tests .......   Passed    0.00 sec
+      Start 17: reef_profiles_http_tests
+17/17 Test #17: reef_profiles_http_tests .........   Passed    0.00 sec
+
+100% tests passed out of 17
+
+Total Test time (real) =   0.03 sec
+PASS: real profile/schedule HTTP routes, JSON, atomic rejection, legacy guards, no implicit start, bounded transit and persistence
+PASS: real firmware JSON parses for 4 profiles × 6 zones + 8 time windows, escaped UTF-8 names and compact live revision
+Syntax-checking all C++ adapters: REEFSWEEP_BOARD_D1_MINI
+Syntax-checking all C++ adapters: REEFSWEEP_BOARD_C3_DEVKIT
+Syntax-checking ESP8266 variant: REEFSWEEP_SERVO_PIN_D8
+Syntax-checking ESP8266 variant: REEFSWEEP_MOTOR_TMC2209
+Syntax-checking Windows host compatibility: REEFSWEEP_BOARD_D1_MINI
+PASS: C++ sources compile with stubs (including Win32 time branch). This is NOT a PlatformIO cross-build.
+PASS: servo nominal full 180 degrees, PWM boundaries and trim guard
+PASS: one..six zones, fixed 180-degree arc, dynamic fields, overlap validation, live save without Stop/Start, customer/debug navigation
+PASS: four slots, independent profile edit, UTF8, masks, concrete zone speed form, no motor side effects
+PASS: overnight schedule form, exact coverage, overlap/gap checks, disabled drafts, legacy write lock
+PASS: all-day semantics, eight-window limit, configured-profile validation, both visualizations
+PASS: dirty schedule retained, fallback shown, manual override requires confirmation, pending state exposed
+PASS: profile switch refreshes snapshot once, stable /live tokens preserve small request budget
+PASS: unsupported firmware, invalid server response, server validation errors retain user draft
+PASS: bounded post-save confirmation and explicit flash-failure feedback
+PASS: accepted POST plus failed GET never reports durable save and retains profile/schedule drafts
+PASS: transient status/zone failure keeps revision pending and recovers coherent geometry on retry
+PASS: /zones atomic geometry is preferred over stale /status at a schedule boundary
+PASS: 25 Python scripts/tests use explicit UTF-8 for text files
+PASS: API/browser/demo version contract (0.8.0-dev), generated web UI synchronized
+PASS: service API, firmware motor variants, legacy capability guard and hidden developer entry
+PASS: offline architecture navigation, links, code-path mapping and release labeling
+PASS: actual HTTP zone JSON parses for 1 and 6 zones; full envelope maintained
+PASS: AP, open UI, RSA-verified physical-gated OTA, delayed join and countdown
+PASS: HTTP responses use BSS and a separately tested zone JSON renderer; no oversized stack buffers
+PASS: 1..6 zones, fixed 180-degree arc, customer/debug separation, no duplicate control, live API
+M6 layout/order and invalid marker reset: OK
+PASS: /api/v1/device ID/capabilities and mDNS identity contract
+PASS: native Flutter source references firmware endpoints and 180-degree arc (not Dart compiled)
+PASS: 4 Hz ONLY in visible overview; compact position JSON sample 76 bytes, approx 304 body bytes/s (excluding HTTP/TCP overhead); no background config/status polling
+PASS: firmware live code path excludes WLAN, NTP, config and large JSON formatting
+PASS: multi-unit app identity, AP onboarding and staged Wi-Fi save invariants
+PASS: signed-only OTA contract, physical unlock, board/identity and SHA256 checks
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+..
+----------------------------------------------------------------------
+Ran 2 tests in 0.229s
+
+OK
+OTA verification key prepared: /tmp/tmp_0g6tm8d/ota.h
+Public key SHA-256: eef9ede49ed387a880c0e769d375c2abe3cec9f426c104617702017feb3ae409
+SIGNED OTA IMAGE: /tmp/tmp_0g6tm8d/dist/reefsweep-d1-mini-v1.2.3-signed.bin
+GITHUB RELEASE MANIFEST: /tmp/tmp_0g6tm8d/dist/release-manifest.json
+Upload BOTH assets to a public GitHub Release with tag v1.2.3
+.......Vorherige Android-Plattform gesichert: /tmp/tmpwd7w3qm2/.android_backups/android-20261030-081005
+.Vorherige Android-Plattform gesichert: /tmp/tmprrasmmny/.android_backups/android-20261030-081005
+.
+----------------------------------------------------------------------
+Ran 9 tests in 0.032s
+
+OK
+Native test suite complete. PlatformIO cross-build is a separate step.

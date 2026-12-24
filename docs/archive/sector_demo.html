@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReefSweep · Dreheinheit</title><style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#0b1620;color:#eaf0f5}header{background:#132735;padding:20px max(18px,calc((100% - 1060px)/2));border-bottom:1px solid #254453}
+h1{margin:0;font-size:1.65rem;font-weight:700}header p{margin:6px 0 0;color:#a4c0cb;font-size:.88rem}
+main{max-width:1060px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.card{background:#142835;border:1px solid #2d4855;border-radius:16px;padding:19px;box-shadow:0 12px 28px #0002}
+.full{grid-column:1/-1}.muted,.hint{color:#a9c0cb;font-size:.86rem}.hint{line-height:1.45}
+h2{margin:0 0 14px;font-size:1.13rem}.big{font-size:3.3rem;font-weight:750;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;color:#b8cdd6;font-size:.87rem;margin-bottom:5px}input,select{width:100%;background:#0d1f29;border:1px solid #385463;color:#fff;border-radius:10px;padding:11px;font-size:1rem}
+input[type=range]{padding:0;accent-color:#2bd0bb;cursor:pointer;height:38px}.angle{font-weight:700;font-size:1.15rem;color:#85efdc}
+button{border:1px solid #396071;background:#26485a;color:#fff;border-radius:11px;padding:12px 13px;font-size:.92rem;font-weight:700;cursor:pointer;min-height:45px}button:hover{filter:brightness(1.13)}button:active{transform:translateY(1px)}button:disabled{opacity:.42;cursor:not-allowed}.primary{background:#006b63;border-color:#069b89}.danger{background:#702e3b;border-color:#a15163}.ghost{background:#172d3a}
+.trk{height:30px;margin:19px 0 6px;border-radius:30px;background:linear-gradient(90deg,#1a465b,#176c77,#1a465b);position:relative;border:1px solid #56818f}
+.trk:before{content:'';position:absolute;left:50%;top:0;height:100%;border-left:2px dashed #c4ebea6b}
+.needle{position:absolute;top:-8px;left:50%;width:13px;height:46px;background:#42f0cc;box-shadow:0 0 10px #3fe7bb7a;border:2px solid #0c453a;border-radius:8px;transform:translateX(-50%);transition:left .16s linear}
+.ticks{display:flex;justify-content:space-between;color:#93bdca;font-size:.79rem}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.pill{background:#254452;border-radius:30px;padding:6px 10px;font-size:.78rem;color:#d7f0ef}
+.notice{padding:10px 12px;background:#183b43;border-radius:8px;margin-top:12px;min-height:38px;color:#bdfce9;font-size:.87rem}
+.row{display:flex;align-items:center;gap:10px}.row>*{flex:1}.compact{padding:8px}.favline{display:grid;grid-template-columns:1.6fr .8fr 1fr 1fr;gap:8px;margin:8px 0}.favline button{padding:8px 5px}.setup-note{font-size:.8rem;color:#b4cdda}.small{font-size:.85rem} @media(max-width:510px){.favline{grid-template-columns:1fr 70px;}.favline button{min-height:36px}}.mini{padding:8px 9px;min-height:37px}
+[hidden]{display:none!important}
+.tabnav{max-width:1060px;margin:16px auto 0;padding:0 16px;display:flex;gap:8px}
+.tabnav a{flex:1;text-align:center;padding:13px 12px;border:1px solid #355361;border-radius:12px;text-decoration:none;color:#c5d9e0;background:#132735;font-weight:700}
+.tabnav a.current{background:#006b63;border-color:#34d0b9;color:#fff;box-shadow:inset 0 0 0 1px #34d0b9}
+button.pressed{background:#087b70!important;border-color:#73e2cd!important;color:#fff!important;box-shadow:inset 0 0 0 2px #b5fff0,0 0 0 2px #087b7060}
+button.pressed.danger,button.pressed.subtle-danger{background:#733442!important;border-color:#f7a0af!important;box-shadow:inset 0 0 0 2px #f7a0af}
+button.pressed:disabled{opacity:.65}
+.announcer{max-width:1060px;margin:12px auto 0;padding:0 16px}
+.announcer .notice{margin:0}
+.quick-profiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick-favorites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{padding:11px;border-radius:10px;background:#0e202b;border:1px solid #294855;overflow-wrap:anywhere}
+.stat .key{color:#9ebcc8;font-size:.76rem;margin-bottom:5px}
+.stat .val{font-size:1rem;font-weight:650;font-variant-numeric:tabular-nums}
+.subtle-danger{background:#402632;border-color:#8c4e5d}
+/* Dynamic sector editor: visible rows exactly match selected count. */
+.sector-editor{display:flex;flex-direction:column;gap:11px;margin-top:12px}
+.sector-row{border:1px solid #355665;background:#10232e;border-radius:12px;padding:12px}
+.sector-row h3{margin:0 0 10px;font-size:.95rem;color:#d3f6ee}
+.sector-row .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sector-row .fields label{font-size:.78rem}
+.sector-view{border:1px solid #355665;border-radius:13px;background:#0d202b;padding:9px 12px;margin:14px 0 8px}
+.sector-view svg{width:100%;height:auto;max-height:254px;display:block}
+.sector-legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.sector-legend span{font-size:.79rem;padding:6px 9px;border-radius:8px;background:#1b3643}
+.sector-validation{border-radius:9px;padding:10px 12px;background:#173f38;color:#baffdf;margin-top:9px;font-size:.88rem}
+.sector-validation.bad{background:#5a2b37;color:#ffd4d9}
+input.invalid{border-color:#f28b95!important;box-shadow:0 0 0 1px #f28b95}
+@media(max-width:620px){.sector-row .fields{grid-template-columns:1fr 1fr}}
+footer{max-width:1060px;margin:0 auto 24px;padding:0 18px;color:#9db5bf;font-size:.8rem}
+@media(max-width:430px){.quick-profiles{grid-template-columns:1fr}.quick-favorites{grid-template-columns:1fr}}
+@media(max-width:760px){main{grid-template-columns:1fr;margin-top:14px}.full{grid-column:auto}header{padding:16px}.card{padding:16px}.big{font-size:2.6rem}}
+</style></head><body>
+<aside style="padding:12px;background:#82541e;color:white;text-align:center;font-weight:bold">OFFLINE-DEMO · simulierte Daten · keine Verbindung zur Dreheinheit</aside><header><h1>🌊 ReefSweep</h1><p>Lokale Strömungs-Dreheinheit · Firmware 0.5.5 · ESP8266</p></header>
+<nav class="tabnav" aria-label="Ansicht wählen"><a href="/" id="navCustomer">Steuerung</a><a href="/debug" id="navDebug">Service &amp; Debug</a></nav>
+<div class="announcer"><div id="message" class="notice" role="status" aria-live="polite">Bereit. Vor der ersten Bewegung mechanischen Freiraum prüfen.</div></div>
+<main id="pageCustomer" class="page">
+<section class="card full"><h2>Aktuelle Position</h2>
+<div class="row"><div><div class="big"><span id="position">0.0</span>°</div><div class="muted">Angesteuerter Winkel (ohne Positionssensor)</div></div><div style="text-align:right"><span class="pill" id="mode">Bereit</span><div class="muted" id="netstatus" style="margin-top:10px">Verbinde…</div></div></div>
+<div class="trk"><div class="needle" id="needle"></div></div><div class="ticks"><span>−45°</span><span>0°</span><span>+45°</span></div>
+</section>
+<section class="card"><h2>Bewegung</h2>
+<div class="grid"><button id="toggleAutoBtn" class="primary" aria-pressed="false" onclick="toggleAuto()">▶ Pendeln starten</button><button id="offCustomer" class="subtle-danger" aria-pressed="true" onclick="motorOff()">■ Motor AUS</button></div>
+<button id="feedBtn" class="ghost" style="width:100%;margin-top:10px" aria-pressed="false" onclick="toggleFeed()">🐟 Fütterungspause · 5 Min.</button>
+<p class="hint">Start aktiviert den Motor automatisch. <b>Pause</b> stoppt die Schwenkbewegung und hält die Position; <b>Motor AUS</b> trennt das Servosignal (kein Haltemoment). Beim ersten Test ohne Servohorn prüfen.</p></section>
+<section class="card"><h2>Manuelle Positionierung</h2><label for="manual">Zielwinkel <span class="angle" id="manualVal">0°</span></label><input id="manual" type="range" min="-45" max="45" step="1" value="0" oninput="document.getElementById('manualVal').textContent=this.value+'°'">
+<div class="grid"><button class="mini" onclick="manualSet(-10)">−10°</button><button class="mini" onclick="manualSet(0)">Mitte 0°</button><button class="mini" onclick="manualSet(10)">+10°</button><button class="primary mini" id="manualGoBtn" aria-pressed="false" onclick="manualGo()">Ziel anfahren</button></div>
+<p class="hint">Manuelles Anfahren aktiviert den Servo bei Bedarf automatisch; die Beschleunigungsrampe bleibt aktiv. Beim Wechsel in manuell wird der Automatik-Wiederanlauf deaktiviert.</p></section>
+<section class="card full"><h2>Strömungsprofil</h2><p class="hint">Ein Profil waehlen; ein laufender Pendelbetrieb wird <b>ohne Anhalten</b> umgestellt. Ausschliesslich bei unpassenden Grenzen wird die Aenderung abgelehnt.</p>
+<div class="quick-profiles"><button class="mini" data-quick-profile="gentle" aria-pressed="false" onclick="chooseQuickPreset('gentle')">Sanft</button><button class="mini" data-quick-profile="normal" aria-pressed="false" onclick="chooseQuickPreset('normal')">Reef</button><button class="mini" data-quick-profile="dynamic" aria-pressed="false" onclick="chooseQuickPreset('dynamic')">Dynamisch</button></div>
+<p class="hint" id="profileSummary">Profil wird geladen…</p></section>
+<section class="card full"><h2>Schwenkbereich und Geschwindigkeit</h2>
+<p class="hint">Die Werte koennen <b>waehrend der Drehung</b> geaendert und gespeichert werden. ReefSweep uebernimmt sie ohne Stop/Start. Die aktuelle Position muss innerhalb des neuen Bereichs liegen.</p>
+<div class="fields">
+<div><label for="liveLeft">Linker Winkel (°)</label><input id="liveLeft" type="number" min="-45" max="44" step="1"></div>
+<div><label for="liveRight">Rechter Winkel (°)</label><input id="liveRight" type="number" min="-44" max="45" step="1"></div>
+<div><label for="liveSpeed">Geschwindigkeit (°/s)</label><input id="liveSpeed" type="number" min="0.2" max="90" step="0.5"></div>
+</div>
+<div class="grid" style="margin-top:12px"><button class="primary" id="liveApplyBtn" onclick="applyCustomerTuning(false)">Live uebernehmen</button><button id="liveSaveBtn" onclick="applyCustomerTuning(true)">Uebernehmen &amp; speichern</button></div>
+<p class="hint" id="tuningHint">Bei aktivierten Geschwindigkeitssektoren bestimmen deren Geschwindigkeiten das Bewegungstempo. Die Sektoren lassen sich unter Service &amp; Debug anpassen.</p>
+</section>
+<section class="card full"><h2>Meine Positionen</h2><p class="hint">Gespeicherte Positionen direkt anfahren. Namen und Winkel unter Service & Debug bearbeiten.</p><div id="quickFavorites" class="quick-favorites">Positionen werden geladen…</div></section>
+</main>
+<main id="pageDebug" class="page" hidden>
+<section class="card full"><h2>Live-Diagnose</h2><p class="hint">Die Achsposition ist ein PWM-Sollwert und keine gemessene Motorposition.</p><div id="debugGrid" class="stats"></div>
+<div class="pills"><span class="pill" id="armed">Servo AUS</span><span class="pill" id="debugMode">STOPPED</span></div><div id="details" class="hint" style="margin-top:10px"></div></section>
+<section class="card"><h2>Start nach Neustart</h2><div class="notice" id="autoBootState">Wiederanlauf-Einstellung wird geladen…</div>
+<div class="grid" style="margin-top:8px"><button id="bootOnBtn" aria-pressed="false" onclick="setBootAuto(true)">Automatik EIN</button><button id="bootOffBtn" aria-pressed="false" onclick="setBootAuto(false)">Automatik AUS</button></div></section>
+<section class="card full"><h2>Erweiterte Bewegungsparameter</h2><div class="fields">
+<div><label for="left">Links (°)</label><input id="left" oninput="sectorInputs()" type="number" min="-45" max="44" step="1"></div>
+<div><label for="right">Rechts (°)</label><input id="right" oninput="sectorInputs()" type="number" min="-44" max="45" step="1"></div>
+<div><label for="speed">Geschwindigkeit (°/s)</label><input id="speed" oninput="sectorInputs()" type="number" min="0.2" max="90" step="0.5"></div>
+<div><label for="accel">Beschleunigung (°/s²)</label><input id="accel" oninput="sectorInputs()" type="number" min="1" max="1000" step="5"></div>
+<div><label for="dwell">Endlagenpause (ms)</label><input id="dwell" oninput="sectorInputs()" type="number" min="0" max="120000" step="100"></div>
+<div><label for="preset">Schnellprofil</label><select id="preset" onchange="selectPreset()"><option value="">Benutzerdefiniert</option><option value="gentle">Sanft</option><option value="normal">Reef</option><option value="dynamic">Dynamisch</option></select></div>
+</div><p class="hint">Auch waehrend des Pendelns aenderbar. Die aktuelle Position muss zwischen den neuen Endwinkeln liegen; die Kalibrierungsgrenzen bleiben unveraendert. Sektoren muessen weiterhin in den Bereich passen.</p>
+<div class="grid"><button class="primary" onclick="applyConfig(false)">Live uebernehmen</button><button onclick="saveConfig()">Uebernehmen &amp; speichern</button></div>
+<div class="hint" id="saveStatus">Flash-Speicherstatus wird geladen…</div><p class="hint">Speichern funktioniert auch während des Pendelns. Der Schreibvorgang wird bevorzugt auf einen Haltemoment/Umkehrpunkt verschoben, spätestens jedoch nach 15 Sekunden durchgeführt. Die Bewegung muss dazu nicht manuell gestoppt werden.</p></section>
+<section class="card"><h2>Kalibrierassistent (180-Grad-Servo)</h2>
+<p class="hint">Nur mit freiem Bewegungsweg. Beim Start wird ein laufender Pendelbetrieb aus Sicherheitsgruenden automatisch in einen ruhenden Kalibriermodus ueberfuehrt (keine vorherige manuelle Pause noetig). Der Servo bleibt aktiv. Mit kleinen Schritten eine sichere Nullstellung und Endpositionen finden. Die angezeigte Position wird <b>nicht</b> gemessen. Keine mechanischen Anschlaege anfahren!</p>
+<div class="grid"><button class="primary" onclick="calib('begin')">Kalibrierung starten</button><button class="danger" onclick="calib('abort')">Abbrechen / Servo AUS</button></div>
+<div class="grid" style="margin-top:10px"><button onclick="calib('jog',-1)">-1 Grad</button><button onclick="calib('jog',-0.2)">-0.2 Grad</button><button onclick="calib('jog',0.2)">+0.2 Grad</button><button onclick="calib('jog',1)">+1 Grad</button></div>
+<div class="grid" style="margin-top:10px"><button onclick="calib('center')">Mitte als 0 setzen</button><button onclick="calib('left')">Linke Grenze setzen</button><button onclick="calib('right')">Rechte Grenze setzen</button><button class="primary" onclick="calib('finish')">Kalibrierung uebernehmen</button></div>
+<div class="notice" id="calInfo">Kalibrierung uebernimmt die Steuerung bei Bedarf automatisch.</div>
+<p class="hint">Mitte optional zuerst setzen (max. 8 Grad Korrektur), danach linke und rechte Grenze. Nach Abschluss: <b>Im Flash speichern</b>. Beim spaeteren Stepper mit Winkelsensor werden diese Grenzen als gemessene Winkel kalibriert.</p>
+</section>
+<section class="card"><h2>Positionsfavoriten</h2>
+<p class="hint">Bis zu vier Positionen bei laufender Drehung benennen, aendern und speichern. Anfahren eines Favoriten wechselt bewusst in den manuellen Fahrmodus.</p>
+<div class="small" id="favoriteRows">Favoriten werden geladen...</div>
+<p class="hint">Namen: Buchstaben, Zahlen, Leerzeichen, Bindestrich, Unterstrich und Punkt; max. 16 Zeichen. Nach Setzen wird die Speicherung im Hintergrund vorgemerkt.</p>
+</section>
+<section class="card full"><h2>Geschwindigkeitssektoren</h2>
+<p class="hint">Der Schwenkbogen wird lueckenlos in 2 bis 4 zusammenhaengende Abschnitte geteilt; gemeinsame Grenzpunkte gehoeren keinem ueberlappenden Flaechenbereich. Pro Abschnitt ein Tempo, an den Trennlinien optional eine Pause. Alle Werte koennen <b>waehrend der Drehung</b> gemeinsam mit neuen Endwinkeln uebernommen werden.</p>
+<div class="fields"><div><label for="sectorCount">Anzahl Sektoren</label><select id="sectorCount" onchange="sectorCountChanged()"><option value="0">Aus (ein Tempo)</option><option value="2">2 Sektoren</option><option value="3">3 Sektoren</option><option value="4">4 Sektoren</option></select></div><div><label>Aktiver Sektor</label><div class="notice" id="sectorState">Kein Sektorprofil</div></div></div>
+<div class="sector-view"><svg id="sectorArcSvg" viewBox="0 0 360 235" role="img" aria-label="Grafische Darstellung des Schwenkbogens mit Sektorgrenzen und aktueller Position"><path d="M48 176 A132 132 0 0 1 312 176" fill="none" stroke="#396073" stroke-width="17"/></svg><div class="sector-legend" id="sectorLegend">Vorschau wird geladen...</div></div>
+<div id="sectorValidation" class="sector-validation" role="status" aria-live="polite">Sektoren werden geprueft...</div>
+<div class="sector-editor" id="sectorFields">
+<div class="sector-row" id="sectorRow1" hidden><h3>Sektor 1 <span class="hint" id="sectorSpan1"></span></h3><div class="fields">
+ <div><label for="sectorSpeed1">Geschwindigkeit (°/s)</label><input id="sectorSpeed1" type="number" min="0.2" max="90" step="0.5" value="10" oninput="sectorInputs()"></div>
+ <div id="sectorBoundaryRow1"><label for="sectorBoundary1">Ende / Grenze 1 (°)</label><input id="sectorBoundary1" type="number" min="-44" max="44" step="0.5" value="-5" oninput="sectorInputs()"></div>
+ <div id="sectorPauseRow1"><label for="sectorPause1">Pause an Grenze 1 (ms)</label><input id="sectorPause1" type="number" min="0" max="120000" step="100" value="0" oninput="sectorInputs()"></div>
+</div></div>
+<div class="sector-row" id="sectorRow2" hidden><h3>Sektor 2 <span class="hint" id="sectorSpan2"></span></h3><div class="fields">
+ <div><label for="sectorSpeed2">Geschwindigkeit (°/s)</label><input id="sectorSpeed2" type="number" min="0.2" max="90" step="0.5" value="10" oninput="sectorInputs()"></div>
+ <div id="sectorBoundaryRow2"><label for="sectorBoundary2">Ende / Grenze 2 (°)</label><input id="sectorBoundary2" type="number" min="-44" max="44" step="0.5" value="0" oninput="sectorInputs()"></div>
+ <div id="sectorPauseRow2"><label for="sectorPause2">Pause an Grenze 2 (ms)</label><input id="sectorPause2" type="number" min="0" max="120000" step="100" value="0" oninput="sectorInputs()"></div>
+</div></div>
+<div class="sector-row" id="sectorRow3" hidden><h3>Sektor 3 <span class="hint" id="sectorSpan3"></span></h3><div class="fields">
+ <div><label for="sectorSpeed3">Geschwindigkeit (°/s)</label><input id="sectorSpeed3" type="number" min="0.2" max="90" step="0.5" value="10" oninput="sectorInputs()"></div>
+ <div id="sectorBoundaryRow3"><label for="sectorBoundary3">Ende / Grenze 3 (°)</label><input id="sectorBoundary3" type="number" min="-44" max="44" step="0.5" value="5" oninput="sectorInputs()"></div>
+ <div id="sectorPauseRow3"><label for="sectorPause3">Pause an Grenze 3 (ms)</label><input id="sectorPause3" type="number" min="0" max="120000" step="100" value="0" oninput="sectorInputs()"></div>
+</div></div>
+<div class="sector-row" id="sectorRow4" hidden><h3>Sektor 4 <span class="hint" id="sectorSpan4"></span></h3><div class="fields">
+ <div><label for="sectorSpeed4">Geschwindigkeit (°/s)</label><input id="sectorSpeed4" type="number" min="0.2" max="90" step="0.5" value="10" oninput="sectorInputs()"></div>
+</div></div>
+</div>
+<div class="grid" style="margin-top:12px"><button class="primary" id="sectorApplyBtn" onclick="applySectors(false)">Live uebernehmen</button><button id="sectorSaveBtn" onclick="applySectors(true)">Uebernehmen &amp; speichern</button></div>
+<p class="hint">Beim Uebernehmen wird auch der aktuelle Schwenkbereich aus den Feldern unter „Erweiterte Bewegungsparameter“ geprueft. So lassen sich Bereich und alle Sektoren gleichzeitig aendern, ohne den Motor zu stoppen. Ungueltige Grenzen werden weder teilweise uebernommen noch gespeichert.</p>
+</section>
+<section class="card full"><h2>Netzwerk & Gerät</h2><p class="hint">Nach jedem Neustart öffnet ReefSweep für <b>10 Minuten</b> das unverschlüsselte WLAN ReefSweep-xxxxxx – <b>kein AP-Passwort und kein Web-Login</b>. Der Zugang ist nur für den lokalen Prototyp gedacht. Die WLAN-Einrichtung erfolgt über HTTP ohne Verschlüsselung: ausschließlich zuhause im vertrauenswürdigen Umfeld verwenden.</p>
+<div class="pills"><span class="pill" id="ssid">WLAN: –</span><span class="pill" id="ip">IP: –</span></div>
+<div class="notice" id="localTime">Zeit über Fritzbox/NTP: noch nicht synchronisiert</div>
+<div class="notice" id="wifiConnection">Verbindungsstatus wird geladen…</div>
+<div class="notice" id="apWindow">Setup-AP: Verfügbarkeit wird geprüft…</div>
+<div id="wifiAddress" class="hint" style="margin:10px 0"></div>
+<div><label for="wifiSelect">Verfügbare WLAN-Netze (2,4 GHz)</label><select id="wifiSelect" onchange="wifiSelected()"><option value="">Netze werden gesucht…</option></select></div>
+<div class="grid" style="margin:8px 0"><button class="mini" onclick="scanWifi(true)">Netze neu suchen</button><span class="hint" id="wifiScanStatus">Scan wird vorbereitet…</span></div>
+<div><label for="wifiSsid">SSID (automatisch ausgewählt; manuell nur bei verborgenem WLAN)</label><input id="wifiSsid" placeholder="2,4-GHz-WLAN" maxlength="32" autocomplete="off"></div>
+<div style="margin-top:10px"><label for="wifiPass">WLAN-Passwort</label><input id="wifiPass" type="password" placeholder="Mindestens 8 Zeichen" maxlength="64" autocomplete="new-password"></div>
+<div class="grid" style="margin-top:12px"><button class="primary" onclick="saveWifi()">WLAN verbinden</button><button class="danger" onclick="resetWifi()">WLAN zurücksetzen</button></div>
+<p class="hint">Der ReefSweep-AP ist <b>nach jedem Neustart genau 10 Minuten aktiv</b>, auch wenn die Fritzbox-Verbindung schon besteht oder überhaupt kein Heim-WLAN eingerichtet wird. Danach schaltet nur der AP ab; der Motorbetrieb läuft unabhängig weiter. Für erneuten AP-Zugriff das Gerät neu starten. Wenn eine Heimnetz-IP angezeigt wird, das Smartphone zuerst mit dem Heim-WLAN verbinden und dann auf den Link tippen. Android kann das Einrichtungs-WLAN ohne Internet kurz verlassen: mobile Daten testweise deaktivieren und erneut mit ReefSweep verbinden.</p>
+</section>
+<section class="card full"><h2>Firmwareupdate (Prototyp)</h2>
+<p class="hint">Lokales Update aus einer passenden ReefSweep-D1-mini-Firmwaredatei. Der Servo muss vorher über <b>Motor AUS</b> in der Kundenansicht deaktiviert werden; Heim-WLAN muss verbunden sein. <b>Ohne Login:</b> Der Firmwareupload ist während des offenen Einrichtungs-APs gesperrt. Erst nach Ablauf des 10-Minuten-AP-Fensters im Heim-WLAN möglich. Nur im vertrauenswürdigen LAN nutzen; Firmware-Signaturen sind noch nicht implementiert.</p>
+<div class="fields"><div><label for="firmwareFile">Firmwaredatei: reefsweep-d1-mini-*.bin</label><input id="firmwareFile" type="file" accept=".bin"></div>
+<div style="display:flex;align-items:end"><button id="firmwareUploadBtn" class="primary" style="width:100%" onclick="uploadFirmware()" disabled>Firmware hochladen und neu starten</button></div></div>
+<p class="hint" id="otaAvailability">OTA wird geprüft...</p>
+<p class="hint">Eine unterbrochene Übertragung soll die aktive Firmware nicht ersetzen; dennoch bei diesem ESP8266-Prototyp USB als Wiederherstellungsweg aufbewahren. Die Firmware wird nicht automatisch aus GitHub geladen.</p>
+</section>
+</main><footer>ReefSweep Prototyp · lokale Steuerung · Sollposition, keine Positionsmessung · <a href="/debug" style="color:#85efdc">Service &amp; Debug</a> · API /api/v1/*</footer>
+<script>
+/* DEMO ONLY: fake in-memory REST API. Device firmware still uses its own API. */
+const demoConfig={left_deg:-30,right_deg:30,speed_deg_s:12,accel_deg_s2:45,dwell_ms:450};
+const demoState={ok:true,firmware:'0.5.5-demo',mode:'AUTO',motion_state:'MOVING_RIGHT',armed:true,autostart:false,position_deg:-12,
+ manual_target_deg:0,velocity_deg_s:8,pulse_us:1460,feed_remaining_ms:0,uptime_ms:120000,free_heap:32000,network_mode:'AP+STA',
+ sta_connected:true,sta_ip:'192.168.178.159',ip:'192.168.178.159',ap_active:true,ap_remaining_ms:430000,ap_clients:1,
+ wifi_rssi_dbm:-58,hostname:'reefsweep-demo',wifi_ssid:'FRITZ!Box Demo',connection_state:'connected',wifi_status_code:3,
+ sector_count:3,sector_index:0,calibration_settled:false,save_pending:false,save_failed:false,last_saved_position_deg:0,
+ time_valid:true,local_time:'2026-10-26 20:00:00 CET',config:demoConfig};
+const demoProfiles={ok:true,safety_min_deg:-45,safety_max_deg:45,center_trim_deg:0,sectors:{count:3,boundaries:[-10,10],speeds:[6,14,8],pauses:[500,0]},
+ favorites:[{enabled:true,name:'Vorne',angle_deg:-18},{enabled:true,name:'Hinten',angle_deg:18},{enabled:false,name:'',angle_deg:0},{enabled:false,name:'',angle_deg:0}]};
+let demoTick=0;
+const result=(data,code=200)=>Promise.resolve({ok:code<400,status:code,json:()=>Promise.resolve(JSON.parse(JSON.stringify(data)))});
+window.fetch=async (url,opt={})=>{
+ const key=String(url).split('/api/v1/')[1]?.split('?')[0]||'';
+ const body=new URLSearchParams(opt.body||'');const get=k=>body.get(k);
+ if(key==='status'){
+  demoTick+=1;
+  if(demoState.mode==='AUTO'){
+   const x=-12+18*Math.sin(demoTick/12);demoState.position_deg=x;
+   let i=0;while(i<demoProfiles.sectors.count-1&&x>demoProfiles.sectors.boundaries[i])i++;
+   demoState.sector_index=demoProfiles.sectors.count?i:-1;
+  }
+  return result(demoState);
+ }
+ if(key==='profiles')return result(demoProfiles);
+ if(key==='wifi/scan')return result({ok:true,scanning:false,networks:[{ssid:'FRITZ!Box Demo',rssi:-58,aps:3,open:false}]});
+ if(key==='geometry'){
+  const left=Number(get('left')),right=Number(get('right')),n=Number(get('count'));
+  const b=Array.from({length:Math.max(0,n-1)},(_,i)=>Number(get('boundary'+(i+1))));
+  const e=[left,...b,right];
+  if(e.some((v,i)=>i>0&&v-e[i-1]<1) || demoState.position_deg<left||demoState.position_deg>right)return result({ok:false,error:'Ungueltige Geometrie oder aktueller Winkel ausserhalb der Grenzen'},422);
+  Object.assign(demoConfig,{left_deg:left,right_deg:right,speed_deg_s:Number(get('speed')),accel_deg_s2:Number(get('accel')),dwell_ms:Number(get('dwell'))});
+  demoProfiles.sectors={count:n,boundaries:b,speeds:Array.from({length:n},(_,i)=>Number(get('speed'+(i+1)))),pauses:Array.from({length:Math.max(0,n-1)},(_,i)=>Number(get('pause'+(i+1))))};
+  demoState.sector_count=n;return result({ok:true});
+ }
+ if(key==='sectors'){
+  demoProfiles.sectors={count:0,boundaries:[],speeds:[],pauses:[]};demoState.sector_count=0;demoState.sector_index=-1;return result({ok:true});
+ }
+ if(key==='config'){
+  Object.assign(demoConfig,{left_deg:Number(get('left')),right_deg:Number(get('right')),speed_deg_s:Number(get('speed')),accel_deg_s2:Number(get('accel')),dwell_ms:Number(get('dwell'))});return result({ok:true});
+ }
+ if(key==='action'){
+  if(get('cmd')==='stop')demoState.mode='STOPPED';
+  if(get('cmd')==='start'){demoState.mode='AUTO';demoState.armed=true;}
+  if(get('cmd')==='manual')demoState.mode='MANUAL';
+  if(get('cmd')==='off'){demoState.mode='STOPPED';demoState.armed=false;}
+  return result({ok:true});
+ }
+ if(key==='favorite'){
+  const i=Number(get('index'));
+  if(get('cmd')==='set')demoProfiles.favorites[i]={enabled:true,name:get('name'),angle_deg:Number(get('angle'))};
+  if(get('cmd')==='goto'){demoState.mode='MANUAL';demoState.manual_target_deg=demoProfiles.favorites[i].angle_deg;}
+  return result({ok:true});
+ }
+ if(key==='save'){demoState.save_pending=true;setTimeout(()=>demoState.save_pending=false,1000);return result({ok:true,pending:true});}
+ if(key==='boot'){demoState.autostart=get('auto')==='1';return result({ok:true});}
+ return result({ok:true});
+};
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const notify=(message,error=false)=>{const el=$('message');el.textContent=message;el.style.background=error?'#59313e':'#183b43';};
+let first=true, busy=false, uploadingFirmware=false,commandBusy=false,lastStatus=null,lastProfiles=null;
+const debugPage=true;
+$('pageCustomer').hidden=debugPage;
+$('pageDebug').hidden=!debugPage;
+$('navCustomer').classList.toggle('current',!debugPage);
+$('navDebug').classList.toggle('current',debugPage);
+$('navCustomer').setAttribute('aria-current',debugPage?'false':'page');
+$('navDebug').setAttribute('aria-current',debugPage?'page':'false');
+const PRESETS={gentle:[-15,15,8,25,750],normal:[-30,30,15,50,500],dynamic:[-40,40,28,80,100]};
+function setPressed(element,active){element.classList.toggle('pressed',!!active);element.setAttribute('aria-pressed',active?'true':'false');}
+function activePreset(c){if(!c)return '';for(const [name,p] of Object.entries(PRESETS)){
+ if(['left_deg','right_deg','speed_deg_s','accel_deg_s2','dwell_ms'].every((k,i)=>Math.abs(Number(c[k])-p[i])<.01))return name;
+ }return '';
+}
+function updateButtons(s){
+ const auto=s.mode==='AUTO',feed=s.mode==='FEED_PAUSE',cal=s.mode==='CALIBRATION';
+ const play=$('toggleAutoBtn');setPressed(play,auto);
+ play.textContent=auto?'⏸ Pendeln pausieren':feed?'▶ Pendeln fortsetzen':'▶ Pendeln starten';
+ play.disabled=cal||commandBusy;
+ const f=$('feedBtn');setPressed(f,feed);f.textContent=feed?'↩ Fütterung beenden · '+Math.ceil((s.feed_remaining_ms||0)/1000)+' s':'🐟 Fütterungspause · 5 Min.';
+ f.disabled=(!auto&&!feed)||commandBusy;
+ const man=$('manualGoBtn');setPressed(man,s.mode==='MANUAL');man.disabled=cal||commandBusy;
+ setPressed($('offCustomer'),!s.armed);$('offCustomer').disabled=commandBusy;
+ setPressed($('bootOnBtn'),!!s.autostart);setPressed($('bootOffBtn'),!s.autostart);
+ for(const b of document.querySelectorAll('[data-quick-profile]'))setPressed(b,b.dataset.quickProfile===activePreset(s.config));
+ $('profileSummary').textContent='Bereich: '+Number(s.config.left_deg).toFixed(0)+'° bis '+Number(s.config.right_deg).toFixed(0)+'° · '+Number(s.config.speed_deg_s).toFixed(1)+'°/s';
+ $('tuningHint').textContent=s.sector_count ? 'Sektorprofil aktiv: '+s.sector_count+' Sektoren verwenden ihre eigenen Geschwindigkeiten. Diese unter Service & Debug live anpassen.' : 'Aenderungen wirken direkt im Pendelbetrieb; Speichern erfolgt im Hintergrund. Bei einer Verengung muss der aktuelle Winkel bereits im neuen Bereich liegen.';
+ $('mode').textContent=!s.armed?'Motor aus':({AUTO:'Pendelbetrieb',STOPPED:'Pausiert',MANUAL:'Manuell',FEED_PAUSE:'Fütterungspause',CALIBRATION:'Kalibrierung'})[s.mode]||s.mode;
+ $('debugMode').textContent=s.mode;
+ for(const b of document.querySelectorAll('[data-favorite-index]')){const i=Number(b.dataset.favoriteIndex);const f=lastProfiles?.favorites?.[i];setPressed(b,!!f?.enabled&&s.mode==='MANUAL'&&Math.abs(Number(s.manual_target_deg)-Number(f.angle_deg))<.06);}
+}
+function updateDebug(s){
+ const stats=[['Firmware',s.firmware],['Hostname',s.hostname+'.local'],['Betrieb',s.mode+' / '+s.motion_state],['Winkel (Soll)',Number(s.position_deg).toFixed(2)+'°'],['Manuelles Ziel',Number(s.manual_target_deg).toFixed(2)+'°'],['Winkelgeschwindigkeit',Number(s.velocity_deg_s).toFixed(2)+'°/s'],['Servo-PWM',s.armed?s.pulse_us+' µs':'aus'],['Freier Heap',s.free_heap+' B'],['Uptime',Math.floor(s.uptime_ms/1000)+' s'],['WLAN-Modus',s.network_mode],['Heimnetz-IP',s.sta_ip||'nicht verbunden'],['Signal',s.sta_connected?s.wifi_rssi_dbm+' dBm':'–'],['AP-Clients',String(s.ap_clients)],['Verbindung',s.connection_state],['WLAN-Statuscode',String(s.wifi_status_code)],['Aktiver Sektor',s.sector_count?(s.sector_index+1)+' / '+s.sector_count:'aus'],['Settings',s.save_failed?'Fehler':s.save_pending?'Speichern ausstehend':'gesichert']];
+ const holder=$('debugGrid');holder.replaceChildren();for(const [key,value] of stats){const cell=document.createElement('div');cell.className='stat';const k=document.createElement('div'),v=document.createElement('div');k.className='key';v.className='val';k.textContent=key;v.textContent=String(value);cell.append(k,v);holder.append(cell);}
+}
+
+async function call(path,values){
+ const options={credentials:'same-origin',cache:'no-store'};
+ if(values!==undefined){options.method='POST';options.headers={'Content-Type':'application/x-www-form-urlencoded'};options.body=new URLSearchParams(values).toString();}
+ let response=await fetch('/api/v1/'+path,options);
+ let j=await response.json().catch(()=>({ok:false,error:'Ungültige Antwort'}));
+ if(!response.ok||j.ok===false)throw Error(j.error||('HTTP '+response.status));
+ return j;
+}
+async function act(cmd,extra={}){
+ try{await call('action',{cmd,...extra});notify('Aktion ausgeführt: '+cmd);await refresh();}
+ catch(e){notify('Fehler: '+e.message,true);}
+}
+async function toggleAuto(){
+ if(commandBusy||!lastStatus)return;
+ commandBusy=true;updateButtons(lastStatus);
+ try{const cmd=lastStatus.mode==='AUTO'?'stop':'start';await call('action',{cmd});notify(cmd==='start'?'Pendelbetrieb läuft.':'Pendelbetrieb pausiert; Servo hält die Position.');}
+ catch(e){notify('Start/Pause: '+e.message,true);}finally{commandBusy=false;await refresh();}
+}
+async function toggleFeed(){
+ if(commandBusy||!lastStatus)return;
+ const cmd=lastStatus.mode==='FEED_PAUSE'?'start':'feed';
+ if(cmd==='feed'&&lastStatus.mode!=='AUTO')return;
+ commandBusy=true;try{await call('action',cmd==='feed'?{cmd,seconds:300}:{cmd});notify(cmd==='feed'?'Fütterungspause läuft.':'Fütterungspause beendet.');}
+ catch(e){notify('Fütterungspause: '+e.message,true);}finally{commandBusy=false;await refresh();}
+}
+async function motorOff(){
+ if(!lastStatus?.armed)return;
+ if(!confirm('Motor AUS trennt das PWM-Signal und hält die Position nicht mehr. Wirklich ausschalten?'))return;
+ await act('off');
+}
+async function chooseQuickPreset(name){
+ const p=PRESETS[name];if(!p||commandBusy||!lastStatus)return;
+ if(lastStatus.mode==='CALIBRATION'){
+ notify('Zum Profilwechsel erst die Kalibrierung beenden.',true);return;
+ }
+ const pos=Number(lastStatus.position_deg);
+ if(pos<p[0]||pos>p[1]){
+  notify('Der aktuelle Winkel '+pos.toFixed(1)+'° liegt außerhalb des gewählten Profilbereichs. Erst in diesen Bereich fahren oder beim Pendeln den Bereich abwarten.',true);return;
+ }
+ const sectors=lastProfiles?.sectors;
+ if(sectors?.count && sectors.boundaries?.some(x=>x<=p[0]||x>=p[1])){
+  notify('Die gespeicherten Sektoren passen nicht in den neuen Bereich. Bitte unter Service & Debug zuerst Sektoren ausschalten.',true);return;
+ }
+ commandBusy=true;
+ try{
+  await call('config',{left:p[0],right:p[1],speed:p[2],accel:p[3],dwell:p[4]});
+  await call('save',{});
+  syncTuningFields({left_deg:p[0],right_deg:p[1],speed_deg_s:p[2],accel_deg_s2:p[3],dwell_ms:p[4]});
+  notify('Profil '+({gentle:'Sanft',normal:'Reef',dynamic:'Dynamisch'}[name])+' im laufenden Betrieb uebernommen; Speichern vorgemerkt.');
+ }catch(e){notify('Profilwechsel: '+e.message,true);}finally{commandBusy=false;await refresh();}
+}
+function manualSet(v){$('manual').value=v;$('manualVal').textContent=v+'°';}
+async function manualGo(){await act('manual',{angle:$('manual').value});}
+let profileLoaded=false;
+const SECTOR_COLORS=['#25c2ae','#59aafa','#efb55e','#b590f0'];
+let previousSectorCount=0;
+function finiteField(id){const e=$(id);if(!e||String(e.value).trim()==='')return NaN;const n=Number(e.value);return Number.isFinite(n)?n:NaN;}
+function sectorDraft(){
+ const n=Number($('sectorCount').value);
+ const left=finiteField('left'),right=finiteField('right');
+ const data={count:n,left,right,bounds:[],speeds:[],pauses:[],error:'',invalid:[]};
+ const fail=(msg,id)=>{data.error=msg;if(id)data.invalid.push(id);return data;};
+ if(![0,2,3,4].includes(n))return fail('Nur 0, 2, 3 oder 4 Sektoren erlaubt.','sectorCount');
+ if(!Number.isFinite(left)||!Number.isFinite(right)||left < -45||right >45||right-left<1)
+  return fail('Zuerst gueltige Schwenkgrenzen unter Erweiterte Bewegungsparameter einstellen (-45° bis +45°, links < rechts).','left');
+ if(n===0)return data;
+ if(right-left<n-0.0001)return fail('Der Schwenkbereich ist zu klein: Jeder Sektor braucht mindestens 1° Breite.','sectorCount');
+ let from=left;
+ for(let i=1;i<=n;i++){
+  const speed=finiteField('sectorSpeed'+i);
+  if(!Number.isFinite(speed)||speed<0.2||speed>90)return fail('Sektor '+i+': Geschwindigkeit muss zwischen 0,2 und 90 °/s liegen.','sectorSpeed'+i);
+  data.speeds.push(speed);
+  const to=i===n?right:finiteField('sectorBoundary'+i);
+  if(!Number.isFinite(to))return fail('Sektor '+i+': Grenzwinkel fehlt oder ist ungueltig.','sectorBoundary'+i);
+  if(to-from<1-0.00001)return fail('Sektor '+i+' beginnt bei '+from.toFixed(1)+'° und endet bei '+to.toFixed(1)+'°. Grenzen ueberlappen oder der Bereich ist kleiner als 1°.','sectorBoundary'+Math.min(i,n-1));
+  if(to>right+0.00001)return fail('Sektor '+i+': Grenze liegt ausserhalb der rechten Schwenkgrenze.','sectorBoundary'+Math.min(i,n-1));
+  if(i<n){
+   const pause=finiteField('sectorPause'+i);
+   if(!Number.isInteger(pause)||pause<0||pause>120000)return fail('Grenze '+i+': Pause muss eine ganze Millisekundenzahl zwischen 0 und 120000 sein.','sectorPause'+i);
+   data.bounds.push(to);data.pauses.push(pause);
+  }
+  from=to;
+ }
+ return data;
+}
+function sectorPoint(deg,left,right){const theta=Math.PI*(1+(deg-left)/(right-left));return [180+132*Math.cos(theta),176+132*Math.sin(theta)];}
+function sectorArcPath(from,to,left,right){const a=sectorPoint(from,left,right),b=sectorPoint(to,left,right);return 'M'+a[0].toFixed(2)+' '+a[1].toFixed(2)+' A132 132 0 0 1 '+b[0].toFixed(2)+' '+b[1].toFixed(2);}
+function drawSectorArc(data){
+ const chart=$('sectorArcSvg'), legend=$('sectorLegend');
+ if(!Number.isFinite(data.left)||!Number.isFinite(data.right)||data.right<=data.left){
+  chart.innerHTML='';legend.textContent='Bitte zuerst gueltige Endwinkel einstellen.';return;
+ }
+ const left=data.left,right=data.right;
+ const count=data.error?0:data.count;
+ const edges=[left,...(count?data.bounds:[]),right];
+ let svg='<path d="'+sectorArcPath(left,right,left,right)+'" stroke="#335262" stroke-width="20" fill="none" stroke-linecap="round"/>';
+ if(count){
+  for(let i=0;i<count;i++){
+   const active=lastStatus&&lastStatus.sector_count===count&&lastStatus.sector_index===i;
+   svg+='<path d="'+sectorArcPath(edges[i],edges[i+1],left,right)+'" stroke="'+SECTOR_COLORS[i]+'" stroke-width="'+(active?24:17)+'" fill="none" stroke-linecap="butt"/>';
+   if(i>0){const q=sectorPoint(edges[i],left,right);svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="4" fill="#e8f7fa"/>';}
+  }
+ }else{
+  svg+='<path d="'+sectorArcPath(left,right,left,right)+'" stroke="#5a91a0" stroke-width="16" fill="none"/>';
+ }
+ const middle=sectorPoint((left+right)/2,left,right);
+ svg+='<text x="180" y="213" font-size="13" text-anchor="middle" fill="#d8eeee">'+left.toFixed(1)+'° bis '+right.toFixed(1)+'°</text>';
+ svg+='<text x="44" y="201" font-size="12" text-anchor="middle" fill="#aec7d1">L</text><text x="318" y="201" font-size="12" text-anchor="middle" fill="#aec7d1">R</text>';
+ const pos=Number(lastStatus?.position_deg);
+ if(Number.isFinite(pos)&&pos>=left&&pos<=right){
+  const q=sectorPoint(pos,left,right);
+  svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="8" stroke="#07313b" stroke-width="3" fill="#ffffff"/>';
+  svg+='<text x="180" y="167" text-anchor="middle" font-size="24" fill="#ffffff">'+pos.toFixed(1)+'°</text>';
+ }
+ chart.innerHTML=svg;
+ const items=[];
+ if(count){for(let i=0;i<count;i++)items.push('Sektor '+(i+1)+': '+edges[i].toFixed(1)+'° bis '+edges[i+1].toFixed(1)+'° · '+data.speeds[i].toFixed(1)+'°/s');}
+ else items.push('Einheitliche Geschwindigkeit (Sektorprofil aus)');
+ legend.replaceChildren();for(let i=0;i<items.length;i++){
+  const el=document.createElement('span');el.textContent=items[i];
+  el.style.borderLeft='4px solid '+(count?SECTOR_COLORS[i]:'#5a91a0');legend.appendChild(el);
+ }
+ chart.setAttribute('aria-label',items.join('; ')+(Number.isFinite(pos)?'; Sollposition '+pos.toFixed(1)+' Grad':''));
+}
+function sectorInputs(){
+ const count=Number($('sectorCount').value)||0;
+ for(let i=1;i<=4;i++){
+  $('sectorRow'+i).hidden=i>count;
+  $('sectorSpeed'+i).disabled=i>count;
+  if(i<4){$('sectorBoundaryRow'+i).hidden=i>=count;$('sectorPauseRow'+i).hidden=i>=count;
+   $('sectorBoundary'+i).disabled=i>=count;$('sectorPause'+i).disabled=i>=count;}
+ }
+ for(const input of document.querySelectorAll('#sectorFields input, #sectorCount'))input.classList.toggle('invalid',false);
+ const d=sectorDraft();
+ const message=$('sectorValidation');message.classList.toggle('bad',!!d.error);
+ if(d.error){message.textContent='Nicht uebernehmbar: '+d.error;for(const id of d.invalid){const e=$(id);if(e)e.classList.toggle('invalid',true);}}
+ else message.textContent=count===0?'Gueltig: einheitliche Geschwindigkeit ohne Sektoren.':'Gueltig: '+count+' Sektoren ohne Ueberlappung, lueckenlos innerhalb der Schwenkgrenzen.';
+ $('sectorApplyBtn').disabled=!!d.error||commandBusy;
+ $('sectorSaveBtn').disabled=!!d.error||commandBusy;
+ let from=d.left;
+ if(!d.error)for(let i=1;i<=count;i++){
+  const to=i===count?d.right:d.bounds[i-1];$('sectorSpan'+i).textContent='('+from.toFixed(1)+'° bis '+to.toFixed(1)+'°)';from=to;
+ }
+ drawSectorArc(d);
+ return d;
+}
+function sectorCountChanged(){
+ const n=Number($('sectorCount').value)||0;
+ if(n>0 && n!==previousSectorCount){
+  const left=finiteField('left'),right=finiteField('right');
+  if(Number.isFinite(left)&&Number.isFinite(right)&&right-left>=n){
+   for(let i=1;i<n;i++)$('sectorBoundary'+i).value=(left+(right-left)*i/n).toFixed(2);
+  }
+  for(let i=1;i<n;i++){if(!Number.isFinite(finiteField('sectorPause'+i)))$('sectorPause'+i).value='0';}
+  for(let i=1;i<=n;i++){
+   const el=$('sectorSpeed'+i);
+   if(!Number.isFinite(Number(el.value))||Number(el.value)<0.2)el.value=$('speed').value||10;
+  }
+ }
+ previousSectorCount=n;sectorInputs();
+}
+async function getProfiles(){
+ try{
+  const p=await call('profiles');
+  const s=p.sectors;
+  $('sectorCount').value=String(s.count);
+  for(let i=1;i<=4;i++)$('sectorSpeed'+i).value=(i<=s.count&&Number.isFinite(Number(s.speeds[i-1])))?s.speeds[i-1]:(lastStatus?.config?.speed_deg_s||10);
+  for(let i=1;i<=3;i++){
+    $('sectorBoundary'+i).value=(i<s.count&&Number.isFinite(Number(s.boundaries[i-1])))?s.boundaries[i-1]:[-5,0,5][i-1];
+    $('sectorPause'+i).value=(i<s.count&&Number.isInteger(Number(s.pauses[i-1])))?s.pauses[i-1]:0;
+  }
+  previousSectorCount=Number(s.count);sectorInputs();
+  const target=$('favoriteRows');target.replaceChildren();
+  (p.favorites||[]).forEach((f,i)=>{
+    const row=document.createElement('div');row.className='favline';
+    const name=document.createElement('input');name.id='favName'+i;name.maxLength=16;
+    name.value=f.name||'';name.placeholder='Favorit '+(i+1);
+    const angle=document.createElement('input');angle.type='number';angle.id='favAngle'+i;
+    angle.min=p.safety_min_deg;angle.max=p.safety_max_deg;angle.step='0.5';
+    angle.value=f.angle_deg;
+    const store=document.createElement('button');store.textContent='Setzen';
+    store.onclick=()=>saveFavorite(i);
+    const go=document.createElement('button');go.textContent='Anfahren';
+    go.disabled=!f.enabled;go.onclick=()=>goFavorite(i);
+    row.append(name,angle,store,go);target.append(row);
+  });
+  lastProfiles=p;
+  const quick=$('quickFavorites');quick.replaceChildren();
+  (p.favorites||[]).forEach((f,i)=>{if(!f.enabled)return;
+   const b=document.createElement('button');b.className='mini';b.dataset.favoriteIndex=String(i);b.setAttribute('aria-pressed','false');
+   b.textContent=(f.name||('Position '+(i+1)))+' · '+Number(f.angle_deg).toFixed(1)+'°';b.onclick=()=>goFavorite(i);quick.append(b);
+  });
+  if(!quick.children.length)quick.textContent='Noch keine Positionen gespeichert. Unter Service & Debug einrichten.';
+  if(lastStatus)updateButtons(lastStatus);
+  profileLoaded=true;
+ }catch(e){notify('Profile konnten nicht geladen werden: '+e.message,true);}
+}
+async function saveFavorite(i){
+ try{await call('favorite',{cmd:'set',index:i,name:$('favName'+i).value,angle:$('favAngle'+i).value});
+ await call('save',{});notify('Favorit ohne Bewegungsstopp aktualisiert und Speichern vorgemerkt.');await getProfiles();}
+ catch(e){notify('Favorit abgelehnt: '+e.message,true);}
+}
+async function goFavorite(i){
+ try{await call('favorite',{cmd:'goto',index:i});notify('Favorit wird angefahren.');await refresh();}
+ catch(e){notify('Favorit konnte nicht angefahren werden: '+e.message,true);}
+}
+async function applySectors(saveAfter=false){
+ if(commandBusy)return;
+ const d=sectorInputs();
+ if(d.error){notify('Sektoren: '+d.error,true);return;}
+ const values={count:d.count,left:$('left').value,right:$('right').value,
+  speed:$('speed').value,accel:$('accel').value,dwell:$('dwell').value};
+ for(let i=1;i<=d.count;i++)values['speed'+i]=$('sectorSpeed'+i).value;
+ for(let i=1;i<d.count;i++){
+  values['boundary'+i]=$('sectorBoundary'+i).value;
+  values['pause'+i]=$('sectorPause'+i).value;
+ }
+ commandBusy=true;
+ let applied=false;
+ try{
+  /* One atomic API request applies BOTH geometry and sector definitions. */
+  await call('geometry',values);applied=true;
+  if(saveAfter)await call('save',{});
+  notify('Sektoraufteilung im laufenden Betrieb uebernommen'+(saveAfter?' und Flash-Speichern vorgemerkt.':'. Bei Bedarf jetzt speichern.'));
+  await refresh();await getProfiles();
+ }catch(e){notify(applied?'Sektoren live aktiv, aber Speichern fehlgeschlagen: '+e.message:
+   'Ungueltige Sektoraufteilung: '+e.message+'; die aktive Drehung laeuft unveraendert weiter.',true);
+ }finally{commandBusy=false;sectorInputs();}
+}
+async function disableSectors(){
+ if(commandBusy)return;
+ commandBusy=true;
+ try{
+  await call('sectors',{count:0});
+  await call('save',{});
+  notify('Sektoren live ausgeschaltet; Speicherung vorgemerkt.');
+  await refresh();await getProfiles();
+ }catch(e){notify('Sektoren ausschalten: '+e.message,true);}
+ finally{commandBusy=false;sectorInputs();}
+}
+async function calib(cmd,delta){
+ if(cmd==='begin'&&!confirm('Kalibrierung unterbricht eine laufende Bewegung aus Sicherheitsgruenden automatisch und laesst das PWM aktiv. Hindernisfreien Weg sicherstellen. Kalibrierung starten?'))return;
+ if(cmd==='finish'&&!confirm('Sind beide Endlagen bewusst mit Abstand vom mechanischen Anschlag gewaehlt?'))return;
+ try{
+  const values={cmd};if(cmd==='jog')values.delta=delta;
+  await call('calibration',values);
+  notify('Kalibrierung: '+cmd+' ausgefuehrt.');
+  if(cmd==='finish'||cmd==='abort'||cmd==='center')await getProfiles();
+  await refresh();
+ }catch(e){notify('Kalibrierung: '+e.message,true);}
+}
+function selectPreset(){const p=PRESETS[$('preset').value];if(p){['left','right','speed','accel','dwell'].forEach((k,i)=>$(k).value=p[i]);}}
+function syncTuningFields(c){
+ const values={left:c.left_deg,right:c.right_deg,speed:c.speed_deg_s,accel:c.accel_deg_s2,dwell:c.dwell_ms,liveLeft:c.left_deg,liveRight:c.right_deg,liveSpeed:c.speed_deg_s};
+ for(const [k,v] of Object.entries(values))$(k).value=v;
+}
+async function submitTuning(values,saveAfter,origin){
+ if(commandBusy)return;
+ commandBusy=true;
+ let applied=false;
+ try{
+  await call('config',values);
+  applied=true;
+  syncTuningFields({left_deg:Number(values.left),right_deg:Number(values.right),speed_deg_s:Number(values.speed),accel_deg_s2:Number(values.accel),dwell_ms:Number(values.dwell)});
+  if(saveAfter)await call('save',{});
+  notify(origin+' waehrend des Betriebs uebernommen'+(saveAfter?' und zum Speichern vorgemerkt.':'. Fuer dauerhafte Speicherung „Uebernehmen & speichern“ waehlen.'));
+ }catch(e){
+  notify(applied?'Einstellungen live uebernommen, aber Speichern fehlgeschlagen: '+e.message:
+      'Einstellungen abgelehnt: '+e.message+'; der Pendelbetrieb laeuft unveraendert weiter.',true);
+ }finally{commandBusy=false;await refresh();}
+}
+async function applyCustomerTuning(saveAfter){
+ if(!lastStatus)return;
+ const c=lastStatus.config;
+ await submitTuning({left:$('liveLeft').value,right:$('liveRight').value,speed:$('liveSpeed').value,accel:c.accel_deg_s2,dwell:c.dwell_ms},saveAfter,'Schwenkbereich/Geschwindigkeit');
+}
+async function applyConfig(saveAfter=false){
+ await submitTuning(Object.fromEntries(['left','right','speed','accel','dwell'].map(k=>[k,$(k).value])),saveAfter,'Erweitertes Profil');
+}
+async function saveConfig(){await applyConfig(true);}
+async function setBootAuto(enable){try{await call('boot',{auto:enable?1:0});notify('Neustart-Automatik '+(enable?'aktiviert':'deaktiviert')+'; Speichern ausstehend.');await refresh();}catch(e){notify('Neustart-Einstellung fehlgeschlagen: '+e.message,true);}}
+let wifiScanBusy=false;
+function wifiSelected(){
+ const s=$('wifiSelect').value;
+ if(s) $('wifiSsid').value=s;
+}
+async function scanWifi(force=false){
+ if(wifiScanBusy)return;
+ wifiScanBusy=true;
+ $('wifiScanStatus').textContent='Suche 2,4-GHz-Netze…';
+ let fetchErrors=0;
+ try{
+   for(let retry=0;retry<16;retry++){
+     try{
+       const path='wifi/scan'+(force&&retry===0?'?refresh=1':'');
+       const response=await fetch('/api/v1/'+path,{cache:'no-store'});
+       const result=await response.json();
+       if(!response.ok||result.ok===false)throw Error(result.error||'Scanfehler');
+       if(result.paused){
+         $('wifiScanStatus').textContent='WLAN-Verbindung läuft; Suche pausiert. Bitte kurz warten…';
+       }else if(!result.scanning){
+         const list=$('wifiSelect');list.replaceChildren();
+         const empty=document.createElement('option');empty.value='';empty.textContent='Bitte WLAN wählen';list.appendChild(empty);
+         (result.networks||[]).sort((a,b)=>b.rssi-a.rssi).forEach(net=>{
+           const o=document.createElement('option');o.value=net.ssid;
+           o.textContent=net.ssid+' ('+(net.aps||1)+' AP'+((net.aps||1)>1?'s':'')+', bestes '+net.rssi+' dBm'+(net.open?', offen':', geschützt')+')';list.appendChild(o);
+         });
+         $('wifiScanStatus').textContent=(result.networks||[]).length+' verschiedene WLAN-Netze gefunden (gleiche SSIDs zusammengefasst)';
+         return;
+       }
+       fetchErrors=0;
+     }catch(e){
+       if(++fetchErrors>=3){
+         $('wifiScanStatus').textContent='ReefSweep momentan nicht erreichbar. Android-WLAN prüfen; weiterhin mit ReefSweep-xxxxxx verbinden und erneut suchen.';
+         return;
+       }
+       $('wifiScanStatus').textContent='Verbindung kurz unterbrochen; WLAN-Suche wird wiederholt…';
+     }
+     await new Promise(resolve=>setTimeout(resolve,1400));
+   }
+   $('wifiScanStatus').textContent='Keine Ergebnisse. Suche erneut starten oder SSID von Hand eintragen.';
+ }finally{wifiScanBusy=false;}
+}
+async function saveWifi(){const ssid=$('wifiSsid').value.trim(),pass=$('wifiPass').value;if(!ssid){notify('Bitte WLAN-Name eingeben',true);return;}if(!confirm('Mit diesem WLAN verbinden und IP hier anzeigen?'))return;
+ try{await call('wifi',{ssid,password:pass});notify('WLAN gespeichert. Verbindung startet gleich; Android kann den ReefSweep-AP kurz trennen. Bei Bedarf erneut verbinden.');$('wifiConnection').textContent='Verbindung wird nach kurzer Verzögerung gestartet…';await refresh();}
+ catch(e){notify('WLAN-Einrichtung fehlgeschlagen: '+e.message,true);}}
+async function resetWifi(){if(!confirm('Gespeicherte WLAN-Zugangsdaten löschen und in den Setup-Modus wechseln?'))return;
+ try{await call('wifi/reset',{});notify('WLAN zurückgesetzt. Das Gerät startet den eigenen Access Point.');}catch(e){notify('Zurücksetzen fehlgeschlagen: '+e.message,true);}}
+async function uploadFirmware(){
+ const f=$('firmwareFile').files[0];
+ if(!f || !/^reefsweep-d1-mini-[^/\\]+\.bin$/.test(f.name)){notify('Passende reefsweep-d1-mini-*.bin-Datei auswählen',true);return;}
+ if(!confirm('Servo AUS? Heimnetz verbunden? Firmwareupdate starten und Gerät neu starten?'))return;
+ uploadingFirmware=true;
+ try{
+   const form=new FormData();form.append('firmware',f,f.name);
+   notify('Firmware wird übertragen. Browser geöffnet lassen, Versorgung nicht trennen.');
+   const response=await fetch('/api/v1/firmware',{method:'POST',credentials:'same-origin',body:form});
+   const result=await response.json().catch(()=>({ok:false,error:'Keine gültige Serverantwort'}));
+   if(!response.ok||!result.ok)throw Error(result.error||('HTTP '+response.status));
+   notify('Update empfangen. ReefSweep startet neu. Danach Verbindung und Firmwareversion prüfen.');
+ }catch(e){uploadingFirmware=false;notify('Firmwareupdate fehlgeschlagen: '+e.message,true);}
+}
+async function refresh(){if(busy||uploadingFirmware)return;busy=true;try{
+ const s=await call('status');lastStatus=s;updateButtons(s);if(debugPage)updateDebug(s);const p=Number(s.position_deg)||0;
+ $('position').textContent=p.toFixed(1);$('needle').style.left=(Math.max(0,Math.min(100,(p+45)/90*100)))+'%';
+ $('mode').textContent=s.mode;$('armed').textContent=s.armed?'Servo FREI':'Servo AUS';
+ $('sectorState').textContent=s.sector_count ? ('Sektor '+(s.sector_index+1)+' von '+s.sector_count) : 'Sektoren aus';
+ if(debugPage)sectorInputs();
+ $('calInfo').textContent=s.mode==='CALIBRATION' ? ('Kalibriermodus: '+p.toFixed(1)+' Grad'+(s.calibration_settled?' (stillstehend)':' (faehrt)')) : 'Kalibrierung nicht aktiv';
+ $('details').textContent=`Bewegung: ${s.motion_state} · Ziel: ${Number(s.manual_target_deg).toFixed(1)}° · PWM: ${s.pulse_us} µs · Freier RAM: ${s.free_heap} B`+(s.feed_remaining_ms>0?' · Fütterungspause: '+Math.ceil(s.feed_remaining_ms/1000)+' s':'');
+ $('ssid').textContent='WLAN: '+(s.wifi_ssid||'Einrichtung');$('ip').textContent='IP: '+(s.sta_ip||s.ip);
+ $('netstatus').textContent=s.sta_connected?'Heim-WLAN verbunden':s.ap_active?'Direktverbindung aktiv':'Offline';
+ $('localTime').textContent=s.time_valid ? ('NTP/Fritzbox-Zeit: '+s.local_time) : 'Fritzbox/NTP: Zeit noch nicht synchronisiert';
+ $('saveStatus').textContent=s.save_failed?'Flash-Schreiben FEHLGESCHLAGEN – erneut speichern':
+   (s.save_pending?'Flash-Schreibvorgang vorgemerkt (wartet auf geeigneten Moment)':'Flash-Speicher: kein Schreibvorgang offen');
+ $('autoBootState').textContent=s.autostart ?
+   ('Nach Neustart: automatisches Pendeln ab Sollposition '+Number(s.last_saved_position_deg).toFixed(1)+'°'):
+   'Nach Neustart: Servo bleibt aus (bis Automatik gestartet wird)';
+ const otaReady=!!s.sta_connected&&!s.ap_active;
+ $('firmwareUploadBtn').disabled=!otaReady;
+ $('otaAvailability').textContent=otaReady?'Update über das Heimnetz bereit (Prototyp, ohne Login).':
+  ('Update gesperrt: '+(s.ap_active?'Setup-AP noch '+Math.ceil((s.ap_remaining_ms||0)/60000)+' Min. aktiv. ':'')+'OTA nur über verbundenes Heim-WLAN nach Ende des AP-Fensters.');
+ const apSeconds=Math.ceil((s.ap_remaining_ms||0)/1000);
+ $('apWindow').textContent=s.ap_active ?
+   ('ReefSweep-Einrichtungs-WLAN aktiv: '+Math.floor(apSeconds/60)+':'+String(apSeconds%60).padStart(2,'0')+' min verbleiben · http://192.168.4.1 · unabhängig vom Heim-WLAN') :
+   'ReefSweep-Einrichtungs-WLAN aus. Für weitere 10 Minuten AP-Zugriff Gerät neu starten.';
+ const info=$('wifiConnection'),address=$('wifiAddress');
+ if(s.sta_connected && s.sta_ip){
+   info.textContent='Heimnetz verbunden – IP: '+s.sta_ip;
+   address.replaceChildren();
+   const link=document.createElement('a');link.href='http://'+s.sta_ip+'/';link.textContent='ReefSweep über Heimnetz öffnen: http://'+s.sta_ip+'/';link.style.color='#85efdc';
+   const m=document.createElement('a');m.href='http://'+s.hostname+'.local/';m.textContent='Alternativ per mDNS: '+m.href;m.style.color='#85efdc';m.style.display='block';
+   const hint=document.createElement('div');hint.textContent='Falls du noch mit ReefSweep-WLAN verbunden bist: zuerst ins Heim-WLAN wechseln.';
+   address.append(link,m,hint);
+ }else{
+   const messages={queued:'WLAN-Zugangsdaten gespeichert. Verbindungsstart folgt in Kürze.',
+     connecting:'Verbindung zur Fritzbox wird hergestellt…',
+     auth_failed:'Anmeldung fehlgeschlagen. WLAN-Passwort und WPA2-Einstellungen prüfen.',
+     ssid_not_found:'WLAN nicht gefunden. 2,4 GHz und SSID prüfen.',
+     timeout:'Keine Verbindung zum Heim-WLAN. Passwort, 2,4 GHz und Reichweite prüfen.',
+     not_configured:'Kein Heim-WLAN eingerichtet – lokale Einrichtung über ReefSweep-AP möglich.',
+     idle:'Heim-WLAN noch nicht verbunden.'};
+   info.textContent=messages[s.connection_state]||'Noch keine Heim-WLAN-Verbindung.';
+   address.replaceChildren();
+ }
+ if(first){first=false;getProfiles();if(debugPage)scanWifi();syncTuningFields(s.config);}
+ }catch(e){
+   $('netstatus').textContent='ReefSweep momentan nicht erreichbar';
+   $('wifiConnection').textContent='Keine Verbindung zur Geräte-API. Prüfe, ob dein Smartphone noch mit ReefSweep-xxxxxx verbunden ist (Android: ohne Internet verbunden bleiben).';
+ }finally{busy=false;}}
+refresh();setInterval(refresh,600);
+</script></body></html>

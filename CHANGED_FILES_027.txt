@@ -1,0 +1,27 @@
+ReefSweep 027 UI consistency pass
+
+Flutter UI:
+- apps/reefsweep_flutter/lib/src/app_theme.dart
+- apps/reefsweep_flutter/lib/src/home.dart
+- apps/reefsweep_flutter/lib/src/shared_zone_editor.dart
+- apps/reefsweep_flutter/lib/src/profiles_page.dart
+- apps/reefsweep_flutter/lib/src/profile_editor.dart
+- apps/reefsweep_flutter/lib/src/device_settings.dart
+- apps/reefsweep_flutter/lib/src/developer_options.dart
+- apps/reefsweep_flutter/lib/src/settings.dart
+- apps/reefsweep_flutter/lib/src/calibration_page.dart
+- apps/reefsweep_flutter/lib/src/zones.dart
+- apps/reefsweep_flutter/lib/src/firmware_update_page.dart
+- apps/reefsweep_flutter/lib/src/add_device.dart
+- apps/reefsweep_flutter/lib/src/device.dart
+- apps/reefsweep_flutter/pubspec.yaml
+
+Tests/docs:
+- tests/smoke_flutter_theme.py
+- tests/smoke_flutter_ui_consistency.py
+- scripts/test-all.sh
+- README_UI_KONSISTENZ_027.md
+- README.md
+- CHANGELOG.md
+
+Firmware source: unchanged from 026E.

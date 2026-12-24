@@ -1,0 +1,15 @@
+name: Native verification
+on:
+  push:
+  pull_request:
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test C core, adapters and web UI
+        run: bash scripts/test-all.sh
+      - name: Ensure generated UI is up to date
+        run: |
+          python3 scripts/generate_web_header.py
+          git diff --exit-code -- src/platform/web_ui.h docs/web_preview.html

@@ -1,0 +1,13 @@
+CHANGELOG.md
+README.md
+README_TMC_HOMING_VACTUAL_026E.md
+apps/reefsweep_flutter/lib/src/developer_options.dart
+apps/reefsweep_flutter/lib/src/reef_demo.dart
+apps/reefsweep_flutter/pubspec.yaml
+docs/ARCHITECTURE_CURRENT.html
+include/reef/version.h
+src/platform/service_profile.cpp
+src/platform/stepper_tmc2209.cpp
+tests/native/test_settings_schema.cpp
+tests/smoke_service_contract.py
+tests/stubs/TMCStepper.h

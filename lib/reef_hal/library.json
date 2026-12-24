@@ -1,0 +1,6 @@
+{
+  "name": "ReefHAL",
+  "version": "0.1.0",
+  "description": "Framework-neutral pure-C hardware contracts",
+  "build": {"includeDir": "src"}
+}

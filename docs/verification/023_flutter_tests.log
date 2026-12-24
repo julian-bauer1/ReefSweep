@@ -1,0 +1,97 @@
+   Woah! You appear to be trying to run flutter as root.
+   We strongly recommend running the flutter tool without superuser privileges.
+  /
+📎
+Resolving dependencies...
+Downloading packages...
+  flutter_lints 5.0.0 (6.0.0 available)
+  jni 1.1.0 (1.1.1 available)
+  lints 5.1.1 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.12 (0.7.15 available)
+Got dependencies!
+5 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/widget_test.dart
+00:00 +0: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/widget_test.dart: ReefSweep renders the full-angle zone arc and commanded angle
+00:00 +1: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +2: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +3: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +4: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +5: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +6: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:01 +7: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:02 +8: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:02 +9: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/reef_demo_widget_test.dart: demo uses firmware defaults and supports stop/off/feed states
+00:02 +10: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +11: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +12: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +13: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +14: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +15: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +16: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +17: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +18: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_failure_test.dart: failed flash commit leaves explicit save retry available after clean reload
+00:02 +19: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +20: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +21: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +22: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +23: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +24: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +25: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +26: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +27: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +28: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +29: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:03 +30: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +31: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +32: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +33: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +34: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +35: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +36: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: four slots, new profile editor and navigation work without HTTP
+00:04 +37: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +38: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +39: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +40: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +41: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +42: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: manual fallback OK and Cancel close without Flutter lifecycle exception
+00:04 +43: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: Tag Nacht template saves exact overnight schedule and never starts motor
+00:05 +44: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/add_device_widget_test.dart: rename Cancel and OK release dialog controller safely
+00:05 +45: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +46: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +47: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +48: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +49: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +50: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: incomplete enabled schedule cannot be saved
+00:05 +51: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/profiles_widget_test.dart: small phone profile form and timeline have no overflows
+00:05 +52: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:05 +53: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:05 +54: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +55: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +56: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +57: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +58: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +59: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +60: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +61: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +62: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +63: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +64: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +65: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +66: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +67: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +68: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +69: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +70: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +71: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +72: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +73: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +74: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +75: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +76: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +77: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Cancel keeps running motor unchanged and prevents OTA
+00:06 +78: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: OK turns motor off, waits for saved state, then checks OTA gate
+00:06 +79: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: STOPPED but armed still requests explicit consent
+00:07 +80: /workspace/scratch/27213ea803ac/work/ReefSweep/apps/reefsweep_flutter/test/firmware_motoroff_dialog_test.dart: Already fully off asks only for update confirmation
+00:07 +81: All tests passed!

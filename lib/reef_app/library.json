@@ -1,0 +1,16 @@
+{
+  "name": "ReefApp",
+  "version": "0.3.1",
+  "description": "Portable C application controller",
+  "build": {
+    "includeDir": "src"
+  },
+  "dependencies": [
+    {
+      "name": "ReefCore"
+    },
+    {
+      "name": "ReefHAL"
+    }
+  ]
+}

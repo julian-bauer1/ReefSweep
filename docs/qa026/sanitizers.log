@@ -1,0 +1,42 @@
+Internal ctest changing into directory: /mnt/data/reef026/asan
+Test project /mnt/data/reef026/asan
+      Start  1: reef_tests
+ 1/18 Test  #1: reef_tests .......................   Passed    0.01 sec
+      Start  2: reef_manual_tests
+ 2/18 Test  #2: reef_manual_tests ................   Passed    0.01 sec
+      Start  3: reef_ap_window_tests
+ 3/18 Test  #3: reef_ap_window_tests .............   Passed    0.01 sec
+      Start  4: reef_features_tests
+ 4/18 Test  #4: reef_features_tests ..............   Passed    0.01 sec
+      Start  5: reef_live_tuning_tests
+ 5/18 Test  #5: reef_live_tuning_tests ...........   Passed    0.01 sec
+      Start  6: reef_zone_atomic_tests
+ 6/18 Test  #6: reef_zone_atomic_tests ...........   Passed    0.01 sec
+      Start  7: reef_zones_tests
+ 7/18 Test  #7: reef_zones_tests .................   Passed    0.01 sec
+      Start  8: reef_settings_schema_tests
+ 8/18 Test  #8: reef_settings_schema_tests .......   Passed    0.01 sec
+      Start  9: reef_motion_stress_tests
+ 9/18 Test  #9: reef_motion_stress_tests .........   Passed    0.02 sec
+      Start 10: reef_motor_interface_tests
+10/18 Test #10: reef_motor_interface_tests .......   Passed    0.01 sec
+      Start 11: reef_zone_json_contract_tests
+11/18 Test #11: reef_zone_json_contract_tests ....   Passed    0.01 sec
+      Start 12: reef_boot_manual_auto_tests
+12/18 Test #12: reef_boot_manual_auto_tests ......   Passed    0.01 sec
+      Start 13: reef_developer_unlock_tests
+13/18 Test #13: reef_developer_unlock_tests ......   Passed    0.01 sec
+      Start 14: reef_led_pattern_tests
+14/18 Test #14: reef_led_pattern_tests ...........   Passed    0.01 sec
+      Start 15: reef_profiles_tests
+15/18 Test #15: reef_profiles_tests ..............   Passed    0.01 sec
+      Start 16: reef_profile_storage_tests
+16/18 Test #16: reef_profile_storage_tests .......   Passed    0.01 sec
+      Start 17: reef_profiles_http_tests
+17/18 Test #17: reef_profiles_http_tests .........   Passed    0.02 sec
+      Start 18: reef_shared_zone_plan_tests
+18/18 Test #18: reef_shared_zone_plan_tests ......   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 18
+
+Total Test time (real) =   0.16 sec

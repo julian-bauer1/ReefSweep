@@ -1,0 +1,34 @@
+name: Flutter app checks
+on:
+  push:
+    paths:
+      - 'apps/reefsweep_flutter/**'
+      - '.github/workflows/flutter-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/reefsweep_flutter/**'
+      - '.github/workflows/flutter-ci.yml'
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate native platform scaffold
+        working-directory: apps/reefsweep_flutter
+        run: flutter create --platforms=android --org io.reefsweep .
+      - name: Configure permissions
+        working-directory: apps/reefsweep_flutter
+        run: python3 scripts/configure_platforms.py
+      - name: Dependencies, static analysis and tests
+        working-directory: apps/reefsweep_flutter
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Build debug APK
+        working-directory: apps/reefsweep_flutter
+        run: flutter build apk --debug

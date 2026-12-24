@@ -1,0 +1,6 @@
+{
+  "name": "ReefCore",
+  "version": "0.1.0",
+  "description": "Portable C11 movement planner without MCU or framework dependencies",
+  "build": {"includeDir": "src"}
+}

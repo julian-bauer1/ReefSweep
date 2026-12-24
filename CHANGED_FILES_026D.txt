@@ -1,0 +1,17 @@
+ReefSweep 026D - Online/Offline status
+
+Modified:
+- apps/reefsweep_flutter/lib/src/app_state.dart
+- apps/reefsweep_flutter/lib/src/device.dart
+- apps/reefsweep_flutter/lib/src/home.dart
+- apps/reefsweep_flutter/pubspec.yaml
+- apps/reefsweep_flutter/test/home_navigation_test.dart
+- tests/smoke_flutter_contract.py
+- README.md
+- CHANGELOG.md
+
+Added:
+- apps/reefsweep_flutter/test/device_connectivity_test.dart
+- README_ONLINE_STATUS_026D.md
+
+Firmware behavior/source is unchanged from 026C.

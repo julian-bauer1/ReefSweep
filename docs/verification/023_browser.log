@@ -1,0 +1,2 @@
+PASS: Chromium 390px: profile edits, POST forms, schedule, overlap, timeline, manual override, no overflow/JS errors
+PASS: Chromium 1280px: profile edits, POST forms, schedule, overlap, timeline, manual override, no overflow/JS errors

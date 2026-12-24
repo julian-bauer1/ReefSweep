@@ -1,0 +1,35 @@
+.pio/
+build/
+*.pyc
+__pycache__/
+.vscode/.browse.c_cpp.db*
+.DS_Store
+dist/
+
+# Keep device and developer credentials out of Git
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Flutter and Android local toolchain output (source remains trackable)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+.idea/
+*.iml
+apps/reefsweep_flutter/.android_backups/
+apps/reefsweep_flutter/.android_staging/
+apps/reefsweep_flutter/android/local.properties
+apps/reefsweep_flutter/android/key.properties
+*.jks
+*.keystore
+
+# Generated public OTA key (never commit a private signing key)
+include/reef/ota_public_key_generated.h

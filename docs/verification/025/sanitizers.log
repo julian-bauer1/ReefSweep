@@ -1,0 +1,119 @@
+-- The C compiler identification is GNU 14.2.0
+-- The CXX compiler identification is GNU 14.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /mnt/data/qa025/native-sanitized
+[  4%] Building C object CMakeFiles/reef_ap_window_tests.dir/tests/native/test_ap_window.c.o
+[  4%] Building C object CMakeFiles/reefcore.dir/lib/reef_core/src/reef_core/motion_planner.c.o
+[  6%] Linking C executable reef_ap_window_tests
+[  6%] Built target reef_ap_window_tests
+[  8%] Building CXX object CMakeFiles/reef_developer_unlock_tests.dir/tests/native/test_developer_unlock.cpp.o
+[ 11%] Linking C static library libreefcore.a
+[ 13%] Linking CXX executable reef_developer_unlock_tests
+[ 13%] Built target reefcore
+[ 15%] Building C object CMakeFiles/reef_led_pattern_tests.dir/tests/native/test_led_pattern.c.o
+[ 15%] Built target reef_developer_unlock_tests
+[ 17%] Linking C executable reef_led_pattern_tests
+[ 20%] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/controller.c.o
+[ 20%] Built target reef_led_pattern_tests
+[ 22%] Building C object CMakeFiles/reef_motion_stress_tests.dir/tests/native/test_motion_stress.c.o
+[ 24%] Linking C executable reef_motion_stress_tests
+[ 24%] Built target reef_motion_stress_tests
+[ 26%] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/profiles.c.o
+[ 28%] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/zone_json.c.o
+[ 31%] Building C object CMakeFiles/reefapp.dir/lib/reef_app/src/reef_app/cli.c.o
+[ 33%] Linking C static library libreefapp.a
+[ 33%] Built target reefapp
+[ 37%] Building C object CMakeFiles/reef_manual_tests.dir/tests/native/test_manual.c.o
+[ 37%] Building C object CMakeFiles/reef_tests.dir/tests/native/test_motion.c.o
+[ 40%] Linking C executable reef_manual_tests
+[ 42%] Linking C executable reef_tests
+[ 42%] Built target reef_manual_tests
+[ 44%] Built target reef_tests
+[ 44%] Building C object CMakeFiles/reef_features_tests.dir/tests/native/test_features.c.o
+[ 46%] Building C object CMakeFiles/reef_live_tuning_tests.dir/tests/native/test_live_tuning.c.o
+[ 48%] Linking C executable reef_features_tests
+[ 51%] Linking C executable reef_live_tuning_tests
+[ 51%] Built target reef_features_tests
+[ 53%] Building C object CMakeFiles/reef_zone_atomic_tests.dir/tests/native/test_zone_atomic.c.o
+[ 53%] Built target reef_live_tuning_tests
+[ 55%] Building C object CMakeFiles/reef_zones_tests.dir/tests/native/test_zones.c.o
+[ 57%] Linking C executable reef_zone_atomic_tests
+[ 60%] Linking C executable reef_zones_tests
+[ 60%] Built target reef_zone_atomic_tests
+[ 62%] Building CXX object CMakeFiles/reef_settings_schema_tests.dir/tests/native/test_settings_schema.cpp.o
+[ 62%] Built target reef_zones_tests
+[ 64%] Building C object CMakeFiles/reef_motor_interface_tests.dir/tests/native/test_motor_interface.c.o
+[ 66%] Linking C executable reef_motor_interface_tests
+[ 66%] Built target reef_motor_interface_tests
+[ 68%] Building C object CMakeFiles/reef_zone_json_contract_tests.dir/tests/native/test_zone_json_contract.c.o
+[ 71%] Linking C executable reef_zone_json_contract_tests
+[ 71%] Built target reef_zone_json_contract_tests
+[ 73%] Building CXX object CMakeFiles/reef_settings_schema_tests.dir/src/platform/service_profile.cpp.o
+[ 75%] Building C object CMakeFiles/reef_boot_manual_auto_tests.dir/tests/native/test_boot_manual_auto.c.o
+[ 77%] Linking C executable reef_boot_manual_auto_tests
+[ 80%] Linking CXX executable reef_settings_schema_tests
+[ 80%] Built target reef_boot_manual_auto_tests
+[ 80%] Built target reef_settings_schema_tests
+[ 82%] Building C object CMakeFiles/reef_profiles_tests.dir/tests/native/test_profiles.c.o
+[ 84%] Building CXX object CMakeFiles/reef_profile_storage_tests.dir/tests/native/test_profile_storage.cpp.o
+[ 86%] Linking C executable reef_profiles_tests
+[ 86%] Built target reef_profiles_tests
+[ 88%] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/tests/native/test_profiles_http.cpp.o
+[ 91%] Building CXX object CMakeFiles/reef_profile_storage_tests.dir/src/platform/service_profile.cpp.o
+[ 93%] Linking CXX executable reef_profile_storage_tests
+[ 93%] Built target reef_profile_storage_tests
+[ 95%] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/src/platform/settings.cpp.o
+[ 97%] Building CXX object CMakeFiles/reef_profiles_http_tests.dir/src/platform/service_profile.cpp.o
+[100%] Linking CXX executable reef_profiles_http_tests
+[100%] Built target reef_profiles_http_tests
+Internal ctest changing into directory: /mnt/data/qa025/native-sanitized
+Test project /mnt/data/qa025/native-sanitized
+      Start  1: reef_tests
+ 1/17 Test  #1: reef_tests .......................   Passed    0.01 sec
+      Start  2: reef_manual_tests
+ 2/17 Test  #2: reef_manual_tests ................   Passed    0.01 sec
+      Start  3: reef_ap_window_tests
+ 3/17 Test  #3: reef_ap_window_tests .............   Passed    0.01 sec
+      Start  4: reef_features_tests
+ 4/17 Test  #4: reef_features_tests ..............   Passed    0.01 sec
+      Start  5: reef_live_tuning_tests
+ 5/17 Test  #5: reef_live_tuning_tests ...........   Passed    0.01 sec
+      Start  6: reef_zone_atomic_tests
+ 6/17 Test  #6: reef_zone_atomic_tests ...........   Passed    0.01 sec
+      Start  7: reef_zones_tests
+ 7/17 Test  #7: reef_zones_tests .................   Passed    0.01 sec
+      Start  8: reef_settings_schema_tests
+ 8/17 Test  #8: reef_settings_schema_tests .......   Passed    0.01 sec
+      Start  9: reef_motion_stress_tests
+ 9/17 Test  #9: reef_motion_stress_tests .........   Passed    0.02 sec
+      Start 10: reef_motor_interface_tests
+10/17 Test #10: reef_motor_interface_tests .......   Passed    0.01 sec
+      Start 11: reef_zone_json_contract_tests
+11/17 Test #11: reef_zone_json_contract_tests ....   Passed    0.01 sec
+      Start 12: reef_boot_manual_auto_tests
+12/17 Test #12: reef_boot_manual_auto_tests ......   Passed    0.01 sec
+      Start 13: reef_developer_unlock_tests
+13/17 Test #13: reef_developer_unlock_tests ......   Passed    0.01 sec
+      Start 14: reef_led_pattern_tests
+14/17 Test #14: reef_led_pattern_tests ...........   Passed    0.01 sec
+      Start 15: reef_profiles_tests
+15/17 Test #15: reef_profiles_tests ..............   Passed    0.01 sec
+      Start 16: reef_profile_storage_tests
+16/17 Test #16: reef_profile_storage_tests .......   Passed    0.01 sec
+      Start 17: reef_profiles_http_tests
+17/17 Test #17: reef_profiles_http_tests .........   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 17
+
+Total Test time (real) =   0.16 sec

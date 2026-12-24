@@ -1,0 +1,2 @@
+PASS Chromium 390px: shared plan, two independent profiles, read-only geometry, icons, no arm, last-active-zone guard, stale write, EEPROM reboot, no JS exceptions
+PASS Chromium 1280px: shared plan, two independent profiles, read-only geometry, icons, no arm, last-active-zone guard, stale write, EEPROM reboot, no JS exceptions
