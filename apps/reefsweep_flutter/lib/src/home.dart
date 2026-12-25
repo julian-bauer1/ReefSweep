@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'version_label.dart';
 import 'app_preferences.dart';
 import 'app_theme.dart';
 import 'app_state.dart';
@@ -132,6 +133,8 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
           ? 'Finde eine Dreheinheit im WLAN oder richte eine neue ein.'
           : '${devices.length} ${devices.length == 1 ? 'Dreheinheit' : 'Dreheinheiten'} eingerichtet',
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 4),
+      const ReefVersionLabel(),
       if (state.error != null) Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(state.error!, style: TextStyle(color: Theme.of(context).colorScheme.tertiary)),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'version_label.dart';
 import 'app_state.dart';
 import 'api.dart';
 import 'arc.dart';
@@ -40,6 +41,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   int _snapshotRetryAtMs = 0;
   bool _positionStale = false;
   bool _online = false;
+  String? _verifiedFirmware;
   final Stopwatch _liveClock = Stopwatch()..start();
   int _nextLiveAttemptMs = 0;
   // Only this notifier changes at 4 Hz. The rest of the screen, including
@@ -108,6 +110,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   Future<bool> _reload({bool forceZones = false, int? observedRevision}) async {
     if (_loadingSnapshot || widget.demo) return false;
     _loadingSnapshot = true;
+    if (!_online && error != null && mounted) setState(() => error = null);
     try {
       final endpoint = host;
       await widget.state.api.assertIdentity(endpoint, widget.id);
@@ -122,6 +125,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
         _nextLiveAttemptMs = 0;
         setState(() {
           status = s;
+          _verifiedFirmware = snapshot['firmware']?.toString();
           _positionStale = false;
           _online = true;
           error = null;
@@ -155,6 +159,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
       _snapshotRetryAtMs = 0;
       return true;
     } catch (e) {
+      _liveInitialized = false;
       _setConnectivity(false);
       if (mounted) setState(() => error = '$e');
       return false;
@@ -179,7 +184,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     _liveInFlight = true;
     try {
       final live = await widget.state.api.liveSnapshot(host);
-      if (!_overviewVisible) return;
+      if (!_overviewVisible || !_liveInitialized || _loadingSnapshot) return;
       _livePosition.value = live.position;
       final changed = live.profileRevision != null &&
           _profileRevision != live.profileRevision;
@@ -189,6 +194,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
       if (changed && _liveClock.elapsedMilliseconds >= _snapshotRetryAtMs) {
         final complete = await _reload(
             forceZones: true, observedRevision: live.profileRevision);
+        if (!_liveInitialized) return;
         if (!complete) {
           _snapshotRetryAtMs = _liveClock.elapsedMilliseconds + 1200;
         }
@@ -382,6 +388,11 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   @override
   Widget build(BuildContext context) {
     final s = status;
+    final device = widget.state.devices[widget.id];
+    final firmware = _verifiedFirmware ?? device?.firmware ?? '';
+    final firmwareTitle = _online && _verifiedFirmware != null
+        ? 'Firmware' : 'Firmware zuletzt bekannt';
+    final address = device?.host ?? 'unbekannt';
     final name = widget.demo
         ? 'ReefSweep Demo'
         : widget.state.devices[widget.id]?.name ?? 'ReefSweep';
@@ -476,9 +487,37 @@ class _ReefDevicePageState extends State<ReefDevicePage>
           ),
         ],
       ),
-      body: ListView(
+      body: !widget.demo && !_online
+          ? ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const ReefVersionLabel(),
+                Text(firmware.isEmpty ? 'Firmware unbekannt' : '$firmwareTitle: $firmware'),
+                const SizedBox(height: 16),
+                Text('Motorstatus unbekannt', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(_loadingSnapshot
+                    ? 'Verbindung zu $address wird geprüft …'
+                    : deviceConnectionMessage(error ?? 'Verbindung zu $address unterbrochen.', address)),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _loadingSnapshot ? null : () => _reload(forceZones: true),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Erneut verbinden'),
+                ),
+                if (!_loadingSnapshot && error != null)
+                  ExpansionTile(
+                    title: const Text('Technische Details'),
+                    children: [SelectableText(error!)],
+                  ),
+              ],
+            )
+          : ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const ReefVersionLabel(),
+          if (!widget.demo)
+            Text(firmware.isEmpty ? 'Firmware unbekannt' : '$firmwareTitle: $firmware'),
           if (widget.demo)
             Card(
               color: Theme.of(context).colorScheme.tertiaryContainer,

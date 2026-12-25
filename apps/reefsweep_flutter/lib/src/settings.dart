@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'version_label.dart';
 import 'app_theme.dart';
 import 'app_preferences.dart';
 
@@ -107,6 +108,7 @@ class _ReefSettingsPageState extends State<ReefSettingsPage> {
           body: 'Supportadresse und Website werden vor der Veröffentlichung eingetragen. Bitte keine Zugangsdaten oder WLAN-Passwörter in Fehlerberichten versenden.'),
       ])),
       const SizedBox(height: 16),
+      const Center(child: ReefVersionLabel()),
       Center(child: Text('ReefSweep · lokale Entwicklungsfassung',
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12))),
     ]),

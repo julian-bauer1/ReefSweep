@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:reefsweep/src/version_label.dart';
 import 'package:reefsweep/src/api.dart';
 import 'package:reefsweep/src/app_state.dart';
 import 'package:reefsweep/src/device.dart';
@@ -23,8 +25,20 @@ http.Response _json(Map<String, dynamic> value, [int status = 200]) =>
         headers: const {'content-type': 'application/json'});
 
 void main() {
+  test('network errors are readable and identity errors remain visible', () {
+    final message = deviceConnectionMessage(
+      'ClientException with SocketException: No route to host', '192.168.178.101');
+    expect(message, contains('192.168.178.101'));
+    expect(message, isNot(contains('SocketException')));
+    expect(deviceConnectionMessage('Geräte-ID stimmt nicht', 'host'), 'Geräte-ID stimmt nicht');
+  });
+
   testWidgets('opened device shows Online and changes to Offline after refresh failure',
       (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'ReefSweep', packageName: 'io.reefsweep.reefsweep',
+      version: '0.2.10', buildNumber: '20', buildSignature: '',
+    );
     var fail = false;
     const id = 'reefsweep-connectivity-test';
     final api = ReefApi(MockClient((request) async {
@@ -41,6 +55,7 @@ void main() {
         case '/api/v1/status':
           return _json({
             'ok': true,
+            'firmware': '0.9.5-dev',
             'position_deg': 0,
             'mode': 'OFF',
             'motion_state': 'IDLE',
@@ -81,6 +96,7 @@ void main() {
 
     expect(find.text('Online'), findsOneWidget);
     expect(state.offline.contains(id), isFalse);
+    expect(find.text('Firmware: 0.9.5-dev'), findsOneWidget);
 
     fail = true;
     await tester.tap(find.byTooltip('Status aktualisieren'));
@@ -90,6 +106,15 @@ void main() {
 
     expect(find.text('Offline'), findsOneWidget);
     expect(state.offline.contains(id), isTrue);
+    expect(find.text('App 0.2.10 · Build 20'), findsOneWidget);
+    expect(find.text('Firmware zuletzt bekannt: 0.9.5-dev'), findsOneWidget);
+    expect(find.text('Motorstatus unbekannt'), findsOneWidget);
+    expect(find.textContaining('Referenzierung erforderlich'), findsNothing);
+    fail = false;
+    await tester.tap(find.text('Erneut verbinden'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.text('Online'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
