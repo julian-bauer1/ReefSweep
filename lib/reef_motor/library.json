@@ -1,0 +1,6 @@
+{
+  "name": "ReefSweepMotor",
+  "version": "0.1.0-alpha.2",
+  "description": "Portable reference sequence planner for the ReefSweep stepper",
+  "build": {"includeDir": "src"}
+}

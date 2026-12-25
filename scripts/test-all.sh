@@ -6,6 +6,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 127
 fi
 bash scripts/host-tests.sh
+bash scripts/qa-reference.sh
 python3 tests/test_profiles_http.py
 bash scripts/check-cpp.sh
 g++ -std=gnu++11 -Wall -Wextra -Wpedantic -Werror -DREEFSWEEP_BOARD_D1_MINI=1 \

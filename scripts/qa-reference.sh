@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=build/reference
+mkdir -p "$out"
+flags=(-Wall -Wextra -Werror -pedantic -Ilib/reef_core/src -Ilib/reef_hal/src -Ilib/reef_app/src -Ilib/reef_motor/src -Isrc)
+"${CC:-gcc}" -std=c11 "${flags[@]}" -c lib/reef_core/src/reef_core/motion_planner.c -o "$out/planner.o"
+"${CC:-gcc}" -std=c11 "${flags[@]}" -c lib/reef_app/src/reef_app/controller.c -o "$out/controller.o"
+"${CC:-gcc}" -std=c11 "${flags[@]}" tests/native/test_motor_interface.c "$out/planner.o" "$out/controller.o" -lm -o "$out/motor"
+"$out/motor"
+"${CXX:-g++}" -std=c++11 "${flags[@]}" tests/native/test_reference_integration.cpp "$out/planner.o" "$out/controller.o" -lm -o "$out/reference"
+"$out/reference"
+"${CXX:-g++}" -std=c++11 "${flags[@]}" tests/native/test_segment.cpp -o "$out/segment"
+"$out/segment"
