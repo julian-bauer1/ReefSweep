@@ -23,12 +23,14 @@ assert 'Dauerhaft speichern' in read('apps/reefsweep_flutter/lib/src/developer_o
 stepper = read('src/platform/stepper_tmc2209.cpp')
 service = read('src/platform/service_profile.cpp')
 dev = read('apps/reefsweep_flutter/lib/src/developer_options.dart')
-assert 'driver.VACTUAL' in stepper
-assert 'internal TMC2209 pulse generator owns homing motion' in stepper
-assert 'HOMING_SG_SAMPLE_MS=30U' in stepper
+assert stepper.count('driver.VACTUAL(')==1 and 'driver.VACTUAL(0)' in stepper
+assert 'timer1_attachInterrupt(pulse_isr)' in stepper
+assert 'first>=80' in stepper and 'sg==0' in stepper
+assert 'server.arg("centered")' in read('src/platform/network.cpp')
+assert 'reef_stepper_begin_reference()' not in read('src/main.cpp').split('void setup()')[1]
 assert 'c.home_pps <= 6400U' in service
 assert '250–6400 STEP/s' in dev
 assert 'travel_deg' in service and '90U && c.travel_deg <= 360U' in service
 assert 'Mechanischer Verfahrwinkel (90–360°)' in dev
 
-print('PASS: service API, TMC VACTUAL homing, firmware motor variants, legacy capability guard and hidden developer entry')
+print('PASS: service API, SG115 STEP/DIR homing, firmware motor variants, legacy capability guard and hidden developer entry')

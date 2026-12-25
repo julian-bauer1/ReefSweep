@@ -17,7 +17,9 @@ for variant in REEFSWEEP_SERVO_PIN_D8 REEFSWEEP_MOTOR_TMC2209; do
     echo "Syntax-checking ESP8266 variant: $variant"
     files=("${FILES[@]}")
     if [[ "$variant" == REEFSWEEP_MOTOR_TMC2209 ]]; then
-        files+=(src/platform/stepper_tmc2209.cpp)
+        g++ -std=gnu++11 -fsyntax-only -Wall -Wextra -Wpedantic -Werror \
+            -DREEFSWEEP_BOARD_D1_MINI=1 "-D${variant}=1" -Itests/sg115 -Ilib/TMCStepper/src \
+            -Ilib/reef_motor/src "${INCLUDES[@]}" src/platform/stepper_tmc2209.cpp
     fi
     g++ -std=gnu++11 -fsyntax-only -Wall -Wextra -Wpedantic -Werror \
        -DREEFSWEEP_BOARD_D1_MINI=1 "-D${variant}=1" \

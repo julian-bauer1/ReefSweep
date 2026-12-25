@@ -10,6 +10,13 @@ static void ck(bool x,const char *m){if(!x){fprintf(stderr,"FAIL: %s\n",m);exit(
 int main(){
  ReefMotionConfig m={};
  ck(reef_settings_begin(&m),"initialize fresh EEPROM");
+ ck(!reef_saved_span() && !reef_save_span(2759) && !reef_save_span(3097),"reject invalid span");
+ ck(reef_save_span(2938) && reef_saved_span()==2938,"save span");
+ EEPROM.begin(2048); ck(reef_saved_span()==2938,"retain span");
+ EEPROM.setCommitResult(false);ck(!reef_save_span(2936) && reef_saved_span()==2938,"rollback span");
+ EEPROM.setCommitResult(true);
+ SpanRecord bad={};EEPROM.get(spanOffset,bad);bad.span++;EEPROM.put(spanOffset,bad);
+ ck(!reef_saved_span(),"bad span CRC"); EEPROM.begin(2048);
  ck(m.left_deg<0&&m.right_deg>0,"default motion valid");
  ck(reef_settings_zones()->count==1U,"one zone default");
  ck(reef_settings_set_wifi("Home 2.4", "PrivatePassword0123"),"persist WLAN");

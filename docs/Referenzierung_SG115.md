@@ -1,3 +1,5 @@
+> Ab 0.9.5-dev gilt für das Gerät die [Anleitung zum Gehäusetest](SG115_Gehaeusetest.md). Der folgende Text dokumentiert den vorherigen Planungsstand.
+
 # ReefSweep dev · Motormodul, erster Integrationsschritt
 
 Basis ist ReefSweep dev 1147d20 (0.9.4-dev). Auf unverändertem dev anwenden. Enthält die überarbeitete Vorbereitung vollständig. Der ältere Prep-Patch wird nicht benötigt.

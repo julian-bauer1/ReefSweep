@@ -12,3 +12,7 @@ flags=(-Wall -Wextra -Werror -pedantic -Ilib/reef_core/src -Ilib/reef_hal/src -I
 "$out/reference"
 "${CXX:-g++}" -std=c++11 "${flags[@]}" tests/native/test_segment.cpp -o "$out/segment"
 "$out/segment"
+"${CXX:-g++}" -std=c++11 "${flags[@]}" -Itests/sg115 -Ilib/TMCStepper/src \
+  -DREEFSWEEP_BOARD_D1_MINI=1 -DREEFSWEEP_MOTOR_TMC2209=1 tests/native/test_sg115_driver.cpp \
+  src/platform/service_profile.cpp "$out/planner.o" "$out/controller.o" -lm -o "$out/sg115"
+"$out/sg115"

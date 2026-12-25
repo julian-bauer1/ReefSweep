@@ -96,7 +96,7 @@ bool ota_window_open() {
 }
 bool ota_ready() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
-    if (reef_stepper_report().referencing) return false;
+    if (reef_stepper_report().referencing || reef_stepper_report().referenced) return false;
 #endif
     return ota_signature_active && ota_window_open() && !ap_active &&
            WiFi.status() == WL_CONNECTED && app != nullptr &&
@@ -112,7 +112,7 @@ uint32_t ota_max_image_bytes() {
 
 const char *ota_block_reason() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
-    if (reef_stepper_report().referencing) return "homing_in_progress";
+    if (reef_stepper_report().referencing || reef_stepper_report().referenced) return "motor_enabled_or_homing";
 #endif
     if (!ota_signature_active) return "signature_verifier_not_provisioned";
     if (!ota_window_open()) return "serial_unlock_required";
@@ -327,13 +327,14 @@ void service_reply() {
         "\"home_max_steps\":%u,\"home_direction\":%d,\"sg_threshold\":%u,\"travel_deg\":%u,"
         "\"uart_ok\":%s,\"referencing\":%s,\"referenced\":%s,"
         "\"fault\":%s,\"sg_result\":%ld,\"driver_state\":\"%s\","
-        "\"save_pending\":%s}",
-        dev_active?"true":"false", c.auto_home?"true":"false",
-        (unsigned)c.home_pps,(unsigned)c.motor_current_ma,(unsigned)c.steps_per_rev,
-        (unsigned)c.home_max_steps,(int)c.home_direction,(unsigned)c.sg_threshold,
+        "\"span\":%u,\"saved_span\":%u,\"residual\":%d,\"early\":%u,"
+        "\"reference_minutes\":%u,\"save_pending\":%s}",
+        dev_active?"true":"false","false",1200U,250U,3200U,3120U,-1,1U,
         (unsigned)c.travel_deg,r.uart_ok?"true":"false",r.referencing?"true":"false",
         r.referenced?"true":"false",r.fault?"true":"false",
-        (long)r.sg_result,r.state,reef_settings_save_pending()?"true":"false");
+        (long)r.sg_result,r.state,reef_reference_span(),unsigned(reef_saved_span()),
+        reef_reference_residual(),reef_reference_early(),reef_reference_minutes(),
+        reef_settings_save_pending()?"true":"false");
 #else
     const int written=snprintf(http_json_buffer,sizeof(http_json_buffer),
         "{\"ok\":true,\"supported\":true,\"developer_enabled\":%s,"
@@ -350,22 +351,25 @@ void service_handler_post() {
     const String cmd=server.arg("cmd");
     if (cmd=="tap") { (void)service_developer_tap(millis());service_reply();return; }
 #if defined(REEFSWEEP_MOTOR_TMC2209)
-    if (cmd=="cancel") {reef_stepper_cancel_reference(); service_reply();return;}
+    if(cmd=="cancel"){
+        reef_stepper_cancel_reference();reef_controller_off(app);service_reply();return;
+    }
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+    if(cmd=="interval"){
+        uint32_t minutes;
+        if(!integer("minutes",minutes) || !reef_reference_interval(minutes)){
+            error(422,"interval 0..1440 minutes");return;
+        }
+        service_reply();return;
+    }
     if (cmd=="home") {
-        if (app->armed || app->mode!=REEF_MODE_STOPPED ||
-            !reef_stepper_begin_reference())
-            {error(409,"reference blocked: turn motor off and configure SG threshold");return;}
+        if (!(server.arg("centered")=="1") || app->armed || app->mode!=REEF_MODE_STOPPED ||
+            !reef_stepper_begin_reference()){
+            error(409,"Mitte bestaetigen, Motor AUS, 3200 Pulse/U und UART pruefen");return;
+        }
         service_reply();return;
     }
-    if (cmd=="auto_home") {
-        const String value=server.arg("enabled");
-        if (!(value=="0" || value=="1")) {error(422,"invalid auto_home");return;}
-        ReefServiceConfig next=reef_settings_service_config();
-        next.auto_home=(value=="1");
-        if (!reef_settings_apply_service(next))
-            {error(422,"set valid SG threshold in developer options first");return;}
-        service_reply();return;
-    }
+    if(cmd=="auto_home"){error(409,"explicit centered start required");return;}
     if (cmd=="save") {
         if (!reef_settings_save_service()) {error(500,"EEPROM service save failed");return;}
         service_reply();return;
@@ -395,7 +399,9 @@ void service_handler_post() {
         const String direction=server.arg("home_direction");
         if (!(direction=="-1" || direction=="1")) {error(422,"invalid home direction");return;}
         next.home_direction=direction=="-1"?-1:1;
-        if (!reef_service_valid(next)) {error(422,"unsafe service settings");return;}
+        if (next.steps_per_rev!=3200 || next.home_direction!=-1 || next.home_pps!=1200 ||
+            next.motor_current_ma!=250 || next.home_max_steps!=3120 || next.sg_threshold!=1 ||
+            next.travel_deg>270 || !reef_service_valid(next)) {error(422,"unsafe service settings");return;}
         const float next_min=reef_service_axis_min_deg(next);
         const float next_max=reef_service_axis_max_deg(next);
         ReefMotionConfig next_motion=app->planner.config;
@@ -646,6 +652,9 @@ void wifi_status_handler() {
 // Called ONLY after the phone has found this same device over the home STA.
 // Close asynchronously, after returning HTTP 200 to the Flutter client.
 void wifi_confirm_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (!server.hasArg("device_id") || !(server.arg("device_id") == host.c_str())) {
         error(409, "device_id_mismatch"); return;
     }
@@ -664,6 +673,9 @@ void wifi_confirm_handler() {
 }
 
 void wifi_scan_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     // Scan only outside an active join. The single-radio AP may briefly
     // lose clients while scanning / changing channel: browser must retry.
     if (wifi_join_pending ||
@@ -733,6 +745,9 @@ void zones_get_handler() {
 }
 
 void calibration_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    error(409,"use SG115 service");return;
+#endif
     const ReefMotorCapabilities caps = reef_controller_motor_capabilities(app);
     if (caps.kind != REEF_MOTOR_SERVO_POSITION ||
         app->motor.set_zero_offset_deg == nullptr) {
@@ -810,6 +825,9 @@ void profile_clock(bool &valid,uint16_t &minute,char *display=nullptr,size_t cap
     if (display && capacity) strftime(display,capacity,"%Y-%m-%d %H:%M:%S %Z",&parts);
 }
 void profile_tick() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing)return;
+#endif
     if (!app) return;
     bool valid;uint16_t minute;
     profile_clock(valid,minute);
@@ -892,6 +910,9 @@ void profiles_get_handler(bool with_profiles) {
 /* Global scratch candidate keeps the ESP8266 loop stack bounded. HTTP is serial. */
 ReefProfileSet profile_candidate;
 void profiles_post_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode==REEF_MODE_CALIBRATION) {error(409,"finish calibration before editing profiles");return;}
     uint32_t id,configured;
     if (!integer("id",id) || id<1U || id>REEF_MAX_PROFILES ||
@@ -974,6 +995,9 @@ void profiles_post_handler() {
     json(202,"{\"ok\":true,\"pending\":true}");
 }
 void zone_plan_post_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode==REEF_MODE_CALIBRATION) {error(409,"finish calibration before editing zone plan");return;}
     uint32_t revision,count,confirmed;
     if (!integer("plan_revision",revision) || !integer("confirmed",confirmed) || confirmed!=1U ||
@@ -1001,6 +1025,9 @@ void zone_plan_post_handler() {
     profile_tick();json(202,"{\"ok\":true,\"pending\":true}");
 }
 void profile_select_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode==REEF_MODE_CALIBRATION) {error(409,"finish calibration before selecting a profile");return;}
     uint32_t id;
     if (!integer("id",id) || id<1U || id>REEF_MAX_PROFILES ||
@@ -1012,6 +1039,9 @@ void profile_select_handler() {
     json(202,"{\"ok\":true,\"pending\":true}");
 }
 void schedule_post_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode==REEF_MODE_CALIBRATION) {error(409,"finish calibration before editing schedule");return;}
     uint32_t enabled,count;
     if (!integer("enabled",enabled) || enabled>1U || !integer("count",count) ||
@@ -1038,6 +1068,9 @@ void schedule_post_handler() {
 
 /* Atomic zone update: new limits and all zone speeds/boundaries validate together. */
 void geometry_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (!reef_settings_profile_geometry_editable()) {
         error(409,"edit the explicit profile while schedule, pending change or a partial active zone mask is in use");return;
     }
@@ -1069,6 +1102,14 @@ void geometry_handler() {
 
 void action_handler() {
     const String cmd = server.arg("cmd");
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){
+        if(cmd=="off" || cmd=="stop"){
+            reef_stepper_cancel_reference();reef_controller_off(app);json(200,"{\"ok\":true}");
+        }else error(409,"reference active");
+        return;
+    }
+#endif
     if (cmd == "start") {
         if (!app->armed && !reef_controller_arm_at(app,
 #if defined(REEFSWEEP_MOTOR_TMC2209)
@@ -1126,6 +1167,9 @@ void action_handler() {
 }
 
 void config_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (reef_settings_profiles().schedule.enabled || reef_settings_profile_runtime().pending_profile) {
         error(409,"edit the explicit profile while schedule is enabled or a profile change is pending");return;
     }
@@ -1144,6 +1188,9 @@ void config_handler() {
 }
 
 void save_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode==REEF_MODE_CALIBRATION) {error(409,"finish calibration before saving");return;}
     if (!reef_settings_set_runtime(&app->planner.config,&app->planner.zones,
                                    app->center_trim_deg)) {
@@ -1155,6 +1202,9 @@ void save_handler() {
 }
 
 void boot_mode_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     const String value=server.arg("auto");
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     if (value=="1") {error(409,"stepper boot auto-sweep not supported; use Smartcalibration");return;}
@@ -1167,6 +1217,9 @@ void boot_mode_handler() {
 }
 
 void wifi_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     const String ssid = server.arg("ssid");
     const String password = server.arg("password");
     if (!server.hasArg("ssid") || !server.hasArg("password") ||
@@ -1195,6 +1248,9 @@ void wifi_handler() {
 }
 
 void wifi_reset_handler() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){error(409,"reference active");return;}
+#endif
     if (app->mode != REEF_MODE_STOPPED) {
         error(409, "stop motion before network reset");return;
     }

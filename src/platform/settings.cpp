@@ -431,3 +431,36 @@ bool reef_settings_profile_geometry_editable(void) {
     return p.configured && p.zones.count>=1U && p.zones.count<=REEF_MAX_ZONES &&
         p.active_mask==(uint8_t)((1U<<p.zones.count)-1U);
 }
+
+// Dedicated record in the gap before the profile bank. No absolute position.
+namespace {
+struct SpanRecord { uint32_t magic; uint16_t span, steps; uint32_t crc; };
+constexpr unsigned spanOffset=480;
+static_assert(sizeof(Persisted)<=spanOffset && spanOffset+sizeof(SpanRecord)<=PROFILE_OFFSET,
+              "SG calibration record overlaps other settings");
+}
+uint16_t reef_saved_span(){
+#if defined(REEFSWEEP_BOARD_D1_MINI)
+    if(!ready)return 0;
+    SpanRecord data{};
+    EEPROM.get(spanOffset,data);
+    if(data.magic==0x53473135U && data.steps==3200 && data.span>=2760 && data.span<=3096 &&
+       data.crc==checksum(reinterpret_cast<const uint8_t*>(&data),offsetof(SpanRecord,crc)))return data.span;
+#endif
+    return 0;
+}
+bool reef_save_span(uint16_t n){
+#if defined(REEFSWEEP_BOARD_D1_MINI)
+    if(!ready || n<2760 || n>3096)return false;
+    if(reef_saved_span()==n)return true;
+    SpanRecord data{0x53473135U,n,3200,0},before{};
+    data.crc=checksum(reinterpret_cast<const uint8_t*>(&data),offsetof(SpanRecord,crc));
+    EEPROM.get(spanOffset,before);
+    EEPROM.put(spanOffset,data);
+    if(EEPROM.commit())return true;
+    EEPROM.put(spanOffset,before);
+#else
+    (void)n;
+#endif
+    return false;
+}

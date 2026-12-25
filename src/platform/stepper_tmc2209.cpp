@@ -1,412 +1,418 @@
 #include "../board/board_profile.h"
 #if defined(REEFSWEEP_MOTOR_TMC2209)
 #include "stepper_tmc2209.h"
+#include "settings.h"
+#include "reference_bridge.h"
+#include "reef_motor/segment.h"
 #include <Arduino.h>
 #include <SoftwareSerial.h>
 #include <TMCStepper.h>
+#include <reef_uart.h>
 #include <math.h>
-#include <stdlib.h>
 
 namespace {
-constexpr float RSENSE_OHM = 0.11f;  // confirm sense resistor on selected board
-constexpr uint8_t ADDRESS=0;        // MS1, MS2 tied to GND; set solder jumpers
-constexpr uint8_t MICROSTEPS=16;
-constexpr uint32_t UART_BAUD=19200;
-constexpr uint32_t STEP_HIGH_US=4;
-constexpr int32_t MAX_SAFETY_STEPS=8000;
-constexpr uint16_t HOMING_START_PPS=400U;
-constexpr uint16_t HOMING_RAMP_STEP_PPS=400U;
-constexpr uint32_t HOMING_RAMP_INTERVAL_MS=25U;
-constexpr uint32_t HOMING_SG_SAMPLE_MS=30U;
-constexpr uint32_t HOMING_LOG_INTERVAL_MS=210U;
-// VACTUAL uses the internal 1/256 microstep timebase. ReefSweep configures
-// the driver for 1/16 external STEP resolution, therefore one configured
-// STEP corresponds to 16 internal microsteps. The internal oscillator
-// produces approximately 0.715 internal microsteps/s per VACTUAL LSB.
-constexpr float VACTUAL_HZ_PER_LSB=0.715f;
-SoftwareSerial uart(REEF_TMC_UART_RX_GPIO, REEF_TMC_UART_TX_GPIO);
-TMC2209Stepper driver(&uart, RSENSE_OHM, ADDRESS);
-bool uart_ok=false, referenced=false, fault=false, homing=false, enabled=false;
-int32_t position_steps=0, target_steps=0;
-uint32_t last_step_us=0, start_home_ms=0, last_diag_ms=0;
-uint32_t last_homing_ramp_ms=0, last_home_motion_us=0;
-uint16_t sg_result=0;
-uint32_t home_steps=0, jog_used=0;
-uint16_t homing_command_pps=0;
-uint64_t homing_step_integral=0;
-uint8_t low_samples=0, free_samples=0;
-bool saw_free=false, jog_active=false;
-uint16_t sg_min=0xFFFFU, sg_max=0U;
-uint32_t last_homing_log_ms=0;
-uint32_t step_interval_us=3000;
-const char *state="NOT_REFERENCED";
+using namespace reef_motor;
+static_assert(F_CPU==80000000UL,"SG115 timer requires 80 MHz CPU");
+constexpr uint32_t ENN=1U<<REEF_STEPPER_ENN_GPIO, STEP=1U<<REEF_STEPPER_STEP_GPIO;
+constexpr uint8_t REEF_MICROSTEPS=16;
+constexpr uint16_t REEF_CURRENT_MIN=250,REEF_CURRENT_MAX=250;
+SoftwareSerial bus(REEF_TMC_UART_RX_GPIO,REEF_TMC_UART_TX_GPIO);
+TMC2209Stepper driver(&bus,0.11f,0);
+struct DriverReport {
+    uint32_t ioin,status;
+    uint8_t gstat;
+    const char *stage;
+    uint32_t start;
+    bool valid;
+} report{};
+Reference ref;
+TurnBridge bridge;
+Policy policy;
 ReefServiceConfig config=reef_service_defaults();
-
-void log_uart_result(const char *context, uint8_t result) {
-    Serial.print("TMC2209 UART [");
-    Serial.print(context);
-    Serial.print("]: test_connection=");
-    Serial.print(result);
-    Serial.println(result==0 ? " -> RESPONSE OK" : " -> NO VALID RESPONSE");
+bool trusted=false,fault=false,uart_ok=false,calibrating=false;
+int32_t position=0,target=0;
+uint16_t sg=0;
+const char *state="NOT_REFERENCED";
+uint32_t intervalUs=6666,lastPulse=0,lastHealth=0,lastKick=0;
+volatile bool running=false,holding=false,high=false,expired=false,fast=false,seek=false;
+volatile uint32_t sent=0,cap=0,halfTicks=0,holdStart=0,holdCycles=0,shift=0,early=0;
+volatile uint32_t lastEdge=0,edgeBudget=0,sampled=0,heartbeat=0;
+static inline __attribute__((always_inline)) void armHold(uint32_t ticks,uint32_t divider){
+    shift=divider;
+    holdCycles=ticks<<divider;
+    holdStart=esp_get_cycle_count();
+    holding=true;
+    timer1_write(ticks);
 }
-void log_uart_registers(const char *context) {
-    Serial.print("TMC2209 UART [");
-    Serial.print(context);
-    Serial.print("]: IFCNT=");
-    Serial.print(driver.IFCNT());
-    Serial.print(" IOIN=0x");
-    Serial.print(driver.IOIN(), HEX);
-    Serial.print(" GSTAT=0x");
-    Serial.print(driver.GSTAT(), HEX);
-    Serial.print(" DRV_STATUS=0x");
-    Serial.println(driver.DRV_STATUS(), HEX);
+static inline __attribute__((always_inline)) void trip(){
+    GPOS=ENN;GPOC=STEP;
+    expired=true;running=false;holding=false;
 }
-
-int32_t round_steps(float deg) {
-    return (int32_t)lroundf(deg * ((float)config.steps_per_rev / 360.0f));
-}
-
-uint32_t pps_to_vactual(uint16_t pps, int direction) {
-    const float internal_usteps_s=(float)pps*(256.0f/(float)MICROSTEPS);
-    int32_t raw=(int32_t)lroundf(internal_usteps_s/VACTUAL_HZ_PER_LSB);
-    if (direction<0) raw=-raw;
-    return (uint32_t)raw;
-}
-void set_internal_homing_velocity(uint16_t pps) {
-    homing_command_pps=pps;
-    driver.VACTUAL(pps_to_vactual(pps,config.home_direction));
-}
-void stop_internal_homing_velocity() {
-    driver.VACTUAL(0U);
-    homing_command_pps=0U;
-}
-void disable_motor() {
-    digitalWrite(REEF_STEPPER_ENN_GPIO,HIGH);
-    enabled=false;
-}
-void enable_motor() {
-    digitalWrite(REEF_STEPPER_ENN_GPIO,LOW);
-    enabled=true;
-}
-void fail(const char *why) {
-    if (homing && uart_ok) stop_internal_homing_velocity();
-    disable_motor();
-    homing=false;
-    jog_active=false;
-    referenced=false;
-    fault=true;
-    target_steps=position_steps;
-    state=why;
-}
-void emit_step(int direction) {
-    digitalWrite(REEF_STEPPER_DIR_GPIO,direction>0?HIGH:LOW);
-    // DIR setup time before rising STEP, pulse length >= TMC2209 requirements.
-    delayMicroseconds(3);
-    digitalWrite(REEF_STEPPER_STEP_GPIO,HIGH);
-    delayMicroseconds(STEP_HIGH_US);
-    digitalWrite(REEF_STEPPER_STEP_GPIO,LOW);
-    if (homing) ++home_steps;
-    else position_steps+=direction;
-}
-bool read_uart() {
-    const uint8_t result=driver.test_connection();
-    if (result!=0) {
-        log_uart_result("runtime", result);
-        uart_ok=false;
-        fail("UART_LOST");
-        return false;
+// Timer1 is the only STEP source during reference moves. No heap, UART or flash calls.
+void IRAM_ATTR pulse_isr(){
+    const uint32_t now=esp_get_cycle_count();
+    if(holding){
+        const uint32_t elapsed=now-holdStart;
+        if(elapsed<holdCycles && holdCycles-elapsed>80000U){
+            ++early;
+            timer1_write((holdCycles-elapsed)>>shift);
+        }else trip();
+        return;
     }
-    uart_ok=true;
+    if(!running)return;
+    if(uint32_t(now-heartbeat)>120000000U || uint32_t(now-lastEdge)>edgeBudget || (fast && sent-sampled>40U)){trip();return;}
+    lastEdge=now;
+    if(high){
+        GPOC=STEP;high=false;
+        if(sent==cap){
+            running=false;
+            if(seek)trip();
+            else armHold(500000,4); // 100 ms to acknowledge a fixed move
+            return;
+        }
+    }else{
+        if(sent>=cap){trip();return;}
+        if(fast){
+            const unsigned k=sent>>4;
+            halfTicks=k==0?6250:k==1?4166:k==2?3125:k==3?2500:2083;
+        }
+        GPOS=STEP;high=true;++sent;
+    }
+    timer1_write(halfTicks);
+}
+void halt(){
+    const uint32_t ps=xt_rsil(15);
+    timer1_disable();running=false;holding=false;high=false;
+    GPOS=ENN;GPOC=STEP;
+    xt_wsr_ps(ps);
+}
+bool holdTimer(bool contact){
+    const uint32_t ps=xt_rsil(15);
+    const bool ok=!expired && (contact ? running && sent<cap : holding && !running);
+    if(ok){
+        timer1_disable();running=false;high=false;GPOC=STEP;
+        timer1_enable(TIM_DIV256,TIM_EDGE,TIM_SINGLE);
+        armHold(937500,8);
+    }
+    xt_wsr_ps(ps);
+    if(ok)lastKick=millis();
+    return ok;
+}
+bool healthy() {
+    report.stage = "DRV_STATUS";
+    report.status = driver.DRV_STATUS();
+    if (driver.CRCerror || !report.status || (report.status & 0x3fU)) return false;
+    report.stage = "GSTAT";
+    report.gstat = driver.GSTAT();
+    if (driver.CRCerror || (report.gstat & 7U)) return false;
+    report.stage = "OK";
     return true;
 }
-bool configure() {
-    disable_motor();
-    Serial.print("TMC2209 UART: probing RX=D1/GPIO");
-    Serial.print(REEF_TMC_UART_RX_GPIO);
-    Serial.print(" TX=D2/GPIO");
-    Serial.print(REEF_TMC_UART_TX_GPIO);
-    Serial.print(" baud=");
-    Serial.print(UART_BAUD);
-    Serial.print(" address=");
-    Serial.println(ADDRESS);
-    driver.begin();
-    const uint8_t initial_result=driver.test_connection();
-    log_uart_result("before-config", initial_result);
-    if (initial_result!=0) {
-        uart_ok=false;
-        state="UART_UNAVAILABLE";
-        return false;
+
+bool configure(uint8_t threshold, uint16_t current_ma) {
+    halt();
+    report = {0, 0, 0, "current", 0, false};
+    if (current_ma < REEF_CURRENT_MIN || current_ma > REEF_CURRENT_MAX) return false;
+    report.stage = "IOIN";
+    report.ioin = driver.IOIN();
+    if (driver.CRCerror || (report.ioin >> 24) != 0x21U) return false;
+    report.stage = "ENN/STEP";
+    if (!(report.ioin & 1U) || (report.ioin & 0x80U)) return false;
+    // A power-on reset flag may be present before initialization.
+    // Never clear a driver fault. Establish an explicitly clear reset
+    // baseline *before* writing the motion configuration, then reject
+    // any reset occurring during configuration or motion.
+    report.stage = "GSTAT-before";
+    report.gstat = driver.GSTAT();
+    if (driver.CRCerror || (report.gstat & 6U)) return false;
+    if (report.gstat & 1U) {
+        report.stage = "GSTAT-clear-IFCNT";
+        const uint8_t clear_before = driver.IFCNT();
+        if (driver.CRCerror) return false;
+        // TMCStepper 0.7.3 GSTAT(uint8_t) writes 0b111 regardless of
+        // argument. We only call it after checking that fault bits are 0.
+        driver.GSTAT(1);
+        const uint8_t clear_after = driver.IFCNT();
+        if (driver.CRCerror || (uint8_t)(clear_after-clear_before) != 1U) return false;
+        report.stage = "GSTAT-clear-verify";
+        report.gstat = driver.GSTAT();
+        if (driver.CRCerror || (report.gstat & 7U)) return false;
     }
-    log_uart_registers("before-config");
-    driver.VACTUAL(0U); // STEP/DIR is the normal ReefSweep motion mode.
+    report.stage = "IFCNT-before";
+    const uint8_t before = driver.IFCNT();
+    if (driver.CRCerror) return false;
+    const uint16_t written = driver.bytesWritten;
+    driver.begin();
     driver.pdn_disable(true);
     driver.I_scale_analog(false);
     driver.mstep_reg_select(true);
     driver.toff(4);
-    driver.rms_current(config.motor_current_ma);
-    driver.microsteps(MICROSTEPS);
-    driver.en_spreadCycle(false); // StallGuard4 requires stealthChop
+    driver.rms_current(current_ma);
+    driver.microsteps(REEF_MICROSTEPS);
+    driver.en_spreadCycle(false);
     driver.pwm_autoscale(true);
+    driver.TPWMTHRS(0);
     driver.TCOOLTHRS(0xFFFFFU);
-    driver.SGTHRS(config.sg_threshold);
-    const uint8_t final_result=driver.test_connection();
-    uart_ok=final_result==0;
-    log_uart_result("after-config", final_result);
-    if (uart_ok) log_uart_registers("after-config");
-    state=uart_ok?"NOT_REFERENCED":"UART_UNAVAILABLE";
-    return uart_ok;
+    driver.semin(0);
+    driver.SGTHRS(threshold);
+    driver.VACTUAL(0);  // STEP/DIR only, never automatic motion
+    const uint16_t bytes = (uint16_t)(driver.bytesWritten - written);
+    report.stage = "IFCNT-after";
+    const uint8_t after = driver.IFCNT();
+    if (driver.CRCerror || bytes != 17U * 8U || (uint8_t)(after - before) != 17U)
+        return false;
+    report.stage = "microsteps";
+    if (driver.microsteps() != REEF_MICROSTEPS || driver.CRCerror) return false;
+    return healthy();
 }
-bool initialize(void *) {
-    // Set inactive ENN output *before* any UART/STEP activity.
+
+bool clean(){return !driver.CRCerror && !reefStats.bad && !reefStats.timeouts;}
+bool checkPins(bool positive,bool enabled){
+    uint32_t pins=driver.IOIN();
+    return clean() && pins>>24==0x21U && bool(pins&1U)!=enabled &&
+           !(pins&0x80U) && bool(pins&0x200U)==positive;
+}
+void powerOff(){
+    halt();trusted=false;target=position;
+}
+void fail(const char *why){
+    powerOff();fault=true;state=why;
+}
+const char *phaseName(Phase p){
+    switch(p){
+    case Phase::First:return "HOME_LEFT";
+    case Phase::ReleaseRight:return "RELEASE_RIGHT";
+    case Phase::Across:return "SEEK_RIGHT";
+    case Phase::ReleaseLeft:return "RELEASE_LEFT";
+    case Phase::Back:return "SEEK_LEFT";
+    case Phase::Center:return "CENTER";
+    case Phase::Approach:return "SLOW_APPROACH";
+    case Phase::Touch:return "SG_TOUCH";
+    case Phase::Return:return "SLOW_RETURN";
+    default:return "IDLE";
+    }
+}
+const char *failureName(){
+    if(expired)return "WATCHDOG_OR_MISSED_SG";
+    switch(ref.error()){
+    case Error::Timeout:return "TIMEOUT";
+    case Error::Early:return "EARLY_CONTACT";
+    case Error::Geometry:return "GEOMETRY";
+    case Error::Count:return "STEP_COUNT";
+    case Error::Miss:return "NO_CONTACT";
+    case Error::Stale:return "STALE";
+    default:return "DRIVER_OR_UART";
+    }
+}
+struct Hardware {
+    Command leg{};
+    bool start(const Command &c){
+        leg=c;
+        state=phaseName(c.phase);
+        const bool first=c.phase==Phase::First,positive=c.pulses>0;
+        const uint32_t count=uint32_t(positive?c.pulses:-c.pulses);
+        const bool rapid=c.period_us==833;
+        if(!count || count>3120 || running || expired || holding==first ||
+           (!rapid && (c.period_us<11250 || c.period_us>1125000 || c.earliest)))return false;
+        digitalWrite(REEF_STEPPER_DIR_GPIO,positive?HIGH:LOW);
+        if(!healthy() || !checkPins(positive,!first) || driver.irun()!=7 || !clean())return false;
+        if(first){
+            // Arm cutoff before energising the first time.
+            const uint32_t ps=xt_rsil(15);
+            timer1_disable();timer1_enable(TIM_DIV256,TIM_EDGE,TIM_SINGLE);
+            armHold(937500,8);GPOC=ENN;
+            xt_wsr_ps(ps);
+        }
+        delay(first?150:5);
+        if(!checkPins(positive,true))return false;
+        const uint32_t ps=xt_rsil(15);
+        if(!holding || expired){xt_wsr_ps(ps);return false;}
+        timer1_disable();holding=false;high=false;sent=0;sampled=0;
+        cap=count;fast=rapid;seek=c.earliest!=0;
+        halfTicks=rapid?6250:(c.period_us*5U+1U)/2U;
+        edgeBudget=halfTicks*16U+4000000U;
+        heartbeat=lastEdge=esp_get_cycle_count();
+        running=true;
+        timer1_enable(TIM_DIV16,TIM_EDGE,TIM_SINGLE);
+        timer1_write(50);
+        xt_wsr_ps(ps);
+        return true;
+    }
+    bool poll(Completion &e){
+        heartbeat=esp_get_cycle_count();
+        bool hit=false;
+        e={leg.token,sent,Outcome::DriverError,false,false,false};
+        if(expired)return true;
+        if(running && !fast && uint32_t(millis()-lastHealth)>=1000){
+            lastHealth=millis();
+            if(!healthy() || !clean())return true;
+        }
+        if(running && fast && sent>=16){
+            const uint32_t first=sent;
+            sg=driver.SG_RESULT();
+            if(!clean() || sg>510 || (sg&1U) || expired)return true;
+            sampled=sent;
+            hit=running && first>=80 && sg==0;
+        }
+        if(running && !hit)return false;
+        if(!holdTimer(hit))return true;
+        if(!healthy() || !checkPins(leg.pulses>0,true) || expired || !holding)return true;
+        e={leg.token,sent,hit?Outcome::SettledZero:Outcome::Limit,true,hit,true};
+        Serial.print("SG115 ");Serial.print(state);Serial.print(" pulses=");Serial.print(unsigned(sent));
+        Serial.print(" sg=");Serial.println(unsigned(sg));
+        return true;
+    }
+    bool sync(int32_t pos){
+        if(!holding || expired)return false;
+        position=target=pos;return true;
+    }
+    void disable(){powerOff();}
+};
+Hardware hw;
+Executor<Hardware> executor(hw);
+void cancel(){
+    executor.abort(ref);calibrating=false;state="NOT_REFERENCED";
+}
+bool initialize(void *){
     digitalWrite(REEF_STEPPER_ENN_GPIO,HIGH);
     pinMode(REEF_STEPPER_ENN_GPIO,OUTPUT);
     digitalWrite(REEF_STEPPER_STEP_GPIO,LOW);
     pinMode(REEF_STEPPER_STEP_GPIO,OUTPUT);
-    digitalWrite(REEF_STEPPER_DIR_GPIO,LOW);
     pinMode(REEF_STEPPER_DIR_GPIO,OUTPUT);
-    uart.begin(UART_BAUD);
-    uart_ok=referenced=fault=homing=enabled=jog_active=false;
-    position_steps=target_steps=0;
-    jog_used=0; sg_result=0;home_steps=0;
-    /* config may already contain the persisted service parameters loaded
-     * before controller initialization. Do not overwrite them with 180 degree
-     * defaults here; that would make the capability check reject 270/360 degree
-     * installations at every reboot. */
-    last_step_us=micros();
-    state="NOT_REFERENCED";
-    // No motor power required at boot; probe manually or during homing.
-    Serial.println("TMC2209 UART: diagnostic probe available via serial command 'stepdiag'");
+    timer1_isr_init();timer1_attachInterrupt(pulse_isr);
+    halt();bus.begin(19200);bus.enableIntTx(true);
     return true;
 }
-bool arm(void *,float angle) {
-    if (!referenced || homing || fault || !uart_ok || !isfinite(angle)) return false;
-    if (fabsf(angle-((float)position_steps*360.0f/config.steps_per_rev))>1.0f) return false;
-    target_steps=position_steps;
-    enable_motor();
-    return true;
+bool arm(void *,float angle){
+    return trusted && holding && !expired && !fault && !ref.busy() &&
+        isfinite(angle) && fabsf(angle-reef_stepper_estimated_deg())<1.0f;
 }
-void position(void *,float angle) {
-    if (!enabled || !referenced || homing || fault || !isfinite(angle)) return;
-    if (angle<reef_service_axis_min_deg(config) || angle>reef_service_axis_max_deg(config)) {
-        fail("OUT_OF_RANGE");return;
-    }
-    target_steps=round_steps(angle);
+void command(void*,float angle){
+    if(!trusted || ref.busy() || fault)return;
+    if(!isfinite(angle) || fabsf(angle)>float(config.travel_deg)*0.5f ||
+       fabsf(angle)>135.0f){fail("OUT_OF_RANGE");return;}
+    target=lroundf(angle*(3200.0f/360.0f));
 }
-void hold(void *) {target_steps=position_steps;}
-void release(void *) {target_steps=position_steps; disable_motor();}
-ReefMotorCapabilities capabilities(void *) {
-    ReefMotorCapabilities c={REEF_MOTOR_STEPPER,reef_service_axis_min_deg(config),
-                             reef_service_axis_max_deg(config),false,true,true};
-    return c;
+void hold(void*){target=position;}
+void release(void*){const char *why=state;cancel();if(fault)state=why;}
+ReefMotorCapabilities capabilities(void*){
+    return {REEF_MOTOR_STEPPER,reef_service_axis_min_deg(config),
+            reef_service_axis_max_deg(config),false,true,true};
 }
-ReefMotorFeedback feedback(void *) {
-    // position_valid denotes trusted logical coordinates after referencing;
-    // capabilities.position_feedback remains false (NO physical encoder).
-    ReefMotorFeedback f={referenced, (float)position_steps*360.0f/config.steps_per_rev,
-                         referenced,fault,(int32_t)sg_result};
-    return f;
+ReefMotorFeedback feedback(void*){
+    const bool valid=trusted && !expired && !fault;
+    return {valid,reef_stepper_estimated_deg(),valid,fault || expired,int32_t(sg)};
 }
-bool reference(void *) {return reef_stepper_begin_reference();}
-} // namespace
-
-ReefMotor reef_tmc2209_motor(void) {
-    ReefMotor m={initialize,arm,position,hold,release,nullptr,nullptr,
-                 capabilities,feedback,reference};
-    return m;
+bool reference(void*){return false;} // only explicit centered commissioning
 }
-bool reef_stepper_probe(void) {
-    if (enabled || homing) return false;
-    fault=false;
-    if (!configure()) {fault=true;return false;}
-    fault=false;
-    return true;
+ReefMotor reef_tmc2209_motor(){
+    return {initialize,arm,command,hold,release,nullptr,nullptr,capabilities,feedback,reference};
 }
-bool reef_stepper_apply_parameters(const ReefServiceConfig &cfg) {
-    if (!reef_service_valid(cfg) || enabled || homing) return false;
+bool reef_stepper_apply_parameters(const ReefServiceConfig &cfg){
+    if(!reef_service_valid(cfg) || running || holding || ref.busy())return false;
     config=cfg;
-    uart_ok=false; // forces fresh TMC UART init and write on next action
-    referenced=false; // scaling/threshold may have changed
-    state="NOT_REFERENCED";
+    config.auto_home=false;
     return true;
 }
-bool reef_stepper_begin_reference(void) {
-    if (homing || enabled || !reef_service_valid(config) || config.sg_threshold==0) return false;
-    if (!reef_stepper_probe()) return false;
-    home_steps=0; low_samples=0; free_samples=0; saw_free=false; jog_active=false;
-    sg_min=0xFFFFU; sg_max=0U; last_homing_log_ms=0;
-    homing_step_integral=0U;
-    start_home_ms=millis(); last_diag_ms=start_home_ms; last_homing_ramp_ms=start_home_ms;
-    last_home_motion_us=micros();
-    referenced=false;
-    homing=true;
-    state="HOMING";
-    enable_motor();
-    const uint16_t start_pps=config.home_pps<HOMING_START_PPS?config.home_pps:HOMING_START_PPS;
-    set_internal_homing_velocity(start_pps);
-    Serial.print("TMC2209 HOMING: VACTUAL generator start target_pps=");
-    Serial.print(config.home_pps);
-    Serial.print(" start_pps=");
-    Serial.print(start_pps);
-    Serial.print(" vactual=");
-    Serial.println((int32_t)pps_to_vactual(start_pps,config.home_direction));
+bool reef_stepper_probe(){
+    if(running || holding || ref.busy() || bridge.active())return false;
+    expired=false;reefStats={};
+    uart_ok=configure(1,250) && clean();
+    if(uart_ok){
+        uint8_t before=driver.IFCNT();
+        driver.IHOLD_IRUN(0x707U);
+        uart_ok=uint8_t(driver.IFCNT()-before)==1 && clean() && driver.irun()==7 && clean();
+    }
+    fault=!uart_ok;
+    state=uart_ok?"NOT_REFERENCED":"UART_CONFIG_FAILED";
+    return uart_ok;
+}
+bool reef_stepper_begin_reference(){
+    if(config.steps_per_rev!=3200 || !reef_stepper_probe())return false;
+    early=0;
+    calibrating=ref.calibrate(millis(),true);
+    if(calibrating)state="STARTING";
+    return calibrating;
+}
+void reef_stepper_cancel_reference(){if(ref.busy() || bridge.active())cancel();}
+bool reef_stepper_usb_jog(int16_t){return false;}
+float reef_stepper_estimated_deg(){return float(position)*360.0f/3200.0f;}
+void reef_stepper_set_velocity(float speed){
+    if(!isfinite(speed))return;
+    float pps=fabsf(speed)*3200.0f/360.0f;
+    if(pps<150)pps=150;
+    if(pps>1200)pps=1200;
+    intervalUs=uint32_t(1000000.0f/pps);
+}
+ReefStepperReport reef_stepper_report(){
+    return {uart_ok,ref.busy()||bridge.active(),trusted&&!expired,fault||expired,
+            int32_t(sg),position,target,state};
+}
+bool reef_reference_fast(){return running && fast;}
+unsigned reef_reference_span(){return unsigned(ref.span());}
+unsigned reef_reference_early(){return early;}
+int reef_reference_residual(){return ref.last_residual();}
+unsigned reef_reference_minutes(){return policy.interval_ms/60000U;}
+bool reef_reference_interval(unsigned minutes){
+    if(minutes>1440 || ref.busy() || bridge.active())return false;
+    policy.interval_ms=minutes*60000U;policy.allow_left=minutes!=0;
     return true;
 }
-void reef_stepper_cancel_reference(void) {
-    if (!homing && !jog_active) return;
-    if (homing && uart_ok) stop_internal_homing_velocity();
-    disable_motor();
-    homing=jog_active=false;
-    referenced=false;
-    state="REFERENCE_ABORTED";
-}
-bool reef_stepper_usb_jog(int16_t signed_steps) {
-    if (homing || enabled || signed_steps==0 || signed_steps < -40 || signed_steps>40 ||
-        jog_used+(uint32_t)abs(signed_steps)>160U) return false;
-    if (!reef_stepper_probe()) return false;
-    jog_used+=(uint32_t)abs(signed_steps);
-    jog_active=true;
-    target_steps=position_steps+signed_steps;
-    last_step_us=micros();
-    step_interval_us=4000U;
-    state="USB_JOG";
-    enable_motor();
-    // Still NOT referenced after the jog; normal app motion remains blocked.
+
+// Called before planner ticks. During calibration and maintenance the
+// executor owns STEP exclusively. No profile time is consumed on return.
+bool reef_reference_service(ReefController &app){
+    const uint32_t now=millis();
+    if(bridge.active() && (!ref.busy() || app.mode!=REEF_MODE_AUTO || !app.armed)){
+        bridge.abort(app,ref);executor.abort(ref);return true;
+    }
+    if(!ref.busy() && trusted && !expired && !fault && position==target){
+        bridge.begin(app,ref,policy,now,position,true);
+    }
+    if(!ref.busy())return false;
+    if(bridge.active()){
+        bridge.service(app,ref,now);
+        if(!bridge.active()){executor.abort(ref);return true;}
+    }
+    if(expired || !executor.service(ref,now)){
+        const char *why=failureName();
+        executor.abort(ref);bridge.abort(app,ref);reef_controller_off(&app);
+        fail(why);Serial.print("SG115 FAIL ");Serial.println(why);return true;
+    }
+    if(ref.phase()==Phase::Ready){
+        trusted=true;state="READY_HOLD";lastHealth=millis();
+        if(calibrating){
+            calibrating=false;
+            if(!reef_save_span(uint16_t(ref.span())) || !reef_controller_arm_at(&app,0)){
+                reef_controller_off(&app);fail("SAVE_OR_ARM_FAILED");return true;
+            }
+            reef_settings_set_last_commanded_deg(0);
+        }else bridge.service(app,ref,millis());
+        Serial.print("SG115 READY span=");Serial.print(ref.span());
+        Serial.print(" residual=");Serial.println(ref.last_residual());
+    }
     return true;
 }
-void reef_stepper_set_velocity(float speed_deg_s) {
-    if (homing || !isfinite(speed_deg_s)) return;
-    float pps=fabsf(speed_deg_s)*(float)config.steps_per_rev/360.0f;
-    if (pps<150.0f) pps=150.0f;
-    if (pps>1200.0f) pps=1200.0f;
-    step_interval_us=(uint32_t)(1000000.0f/pps);
-}
-void reef_stepper_service(uint32_t now_us,uint32_t now_ms) {
-    if (!enabled) return;
-    if (homing) {
-        // VACTUAL owns the homing velocity. Account commanded travel from the
-        // actual ramp command rather than from ESP loop iterations.
-        const uint32_t dt_us=(uint32_t)(now_us-last_home_motion_us);
-        last_home_motion_us=now_us;
-        homing_step_integral+=(uint64_t)homing_command_pps*(uint64_t)dt_us;
-        home_steps=(uint32_t)(homing_step_integral/1000000ULL);
-
-        if ((uint32_t)(now_ms-last_homing_ramp_ms)>=HOMING_RAMP_INTERVAL_MS &&
-            homing_command_pps<config.home_pps) {
-            last_homing_ramp_ms=now_ms;
-            uint32_t next=(uint32_t)homing_command_pps+HOMING_RAMP_STEP_PPS;
-            if (next>config.home_pps) next=config.home_pps;
-            set_internal_homing_velocity((uint16_t)next);
-        }
-
-        if ((uint32_t)(now_ms-start_home_ms)>30000U ||
-            home_steps>=config.home_max_steps || home_steps>=MAX_SAFETY_STEPS) {
-            Serial.print("TMC2209 HOMING FAIL: steps=");
-            Serial.print(home_steps);
-            Serial.print(" command_pps=");
-            Serial.print(homing_command_pps);
-            Serial.print(" last_SG=");
-            Serial.print(sg_result);
-            Serial.print(" SG_min=");
-            Serial.print(sg_min==0xFFFFU?0U:sg_min);
-            Serial.print(" SG_max=");
-            Serial.print(sg_max);
-            Serial.print(" limit=");
-            Serial.print((uint16_t)(2U*config.sg_threshold));
-            Serial.print(" saw_free=");
-            Serial.println(saw_free?"yes":"no");
-            fail(saw_free?"HOMING_TIMEOUT_OR_TRAVEL":"SG_THRESHOLD_NO_FREE_MARGIN");return;
-        }
-
-        if ((uint32_t)(now_ms-last_diag_ms)>=HOMING_SG_SAMPLE_MS) {
-            last_diag_ms=now_ms;
-            if (!read_uart()) return;
-            sg_result=driver.SG_RESULT();
-            if (sg_result < sg_min) sg_min=sg_result;
-            if (sg_result > sg_max) sg_max=sg_result;
-            const uint16_t stall_limit=(uint16_t)(2U*config.sg_threshold);
-
-            // StallGuard4: lower SG_RESULT means higher load. First establish
-            // a short run of valid unloaded samples. Three low samples then
-            // require roughly 90 ms of sustained overload at the 30 ms sample
-            // interval, rejecting isolated low readings without holding the
-            // motor against the stop for hundreds of milliseconds.
-            if (home_steps>40U && sg_result>stall_limit) {
-                if (free_samples<3U) ++free_samples;
-                if (free_samples>=3U) saw_free=true;
-            } else if (!saw_free) {
-                free_samples=0U;
-            }
-
-            if (saw_free && home_steps>80U && sg_result<=stall_limit) {
-                if (++low_samples>=3U) {
-                    Serial.print("TMC2209 HOMING: stall accepted steps=");
-                    Serial.print(home_steps);
-                    Serial.print(" command_pps=");
-                    Serial.print(homing_command_pps);
-                    Serial.print(" SG_RESULT=");
-                    Serial.print(sg_result);
-                    Serial.print(" limit=");
-                    Serial.print(stall_limit);
-                    Serial.print(" min=");
-                    Serial.print(sg_min);
-                    Serial.print(" max=");
-                    Serial.println(sg_max);
-                    stop_internal_homing_velocity();
-                    disable_motor();
-                    homing=false; fault=false; referenced=true;
-                    position_steps=round_steps(config.home_direction<0?
-                        reef_service_axis_min_deg(config):reef_service_axis_max_deg(config));
-                    target_steps=position_steps;
-                    state="REFERENCED";
-                    return;
-                }
-            } else {
-                low_samples=0U;
-            }
-
-            if ((uint32_t)(now_ms-last_homing_log_ms)>=HOMING_LOG_INTERVAL_MS) {
-                last_homing_log_ms=now_ms;
-                Serial.print("TMC2209 HOMING: steps=");
-                Serial.print(home_steps);
-                Serial.print(" command_pps=");
-                Serial.print(homing_command_pps);
-                Serial.print(" SG_RESULT=");
-                Serial.print(sg_result);
-                Serial.print(" limit=");
-                Serial.print(stall_limit);
-                Serial.print(" free=");
-                Serial.print(saw_free?"yes":"no");
-                Serial.print(" min=");
-                Serial.print(sg_min);
-                Serial.print(" max=");
-                Serial.print(sg_max);
-                Serial.print(" TSTEP=");
-                Serial.println(driver.TSTEP());
-            }
-        }
-        return; // internal TMC2209 pulse generator owns homing motion
+void reef_stepper_service(uint32_t nowUs,uint32_t now){
+    if(!trusted || ref.busy())return;
+    if(expired || !holding){fail("HOLD_WATCHDOG");return;}
+    if(uint32_t(now-lastKick)>=900 && !holdTimer(false)){fail("HOLD_LOST");return;}
+    if(uint32_t(now-lastHealth)>=1000){
+        lastHealth=now;
+        if(!healthy() || !clean() || !holding){fail("HEALTH");return;}
     }
-
-    if (!jog_active && (!referenced || fault)) {
-        disable_motor();return;
+    if(target==position || uint32_t(nowUs-lastPulse)<intervalUs)return;
+    const int dir=target>position?1:-1;
+    digitalWrite(REEF_STEPPER_DIR_GPIO,dir>0?HIGH:LOW);
+    delayMicroseconds(3);
+    const uint32_t ps=xt_rsil(15);
+    if(holding && !expired){
+        GPOS=STEP;
+        delayMicroseconds(4);
+        GPOC=STEP;
+        position+=dir;
     }
-    // Cooperative STEP/DIR scheduler remains the normal ReefSweep motion path.
-    // Overdue pulses are NOT blasted out in bursts after WiFi activity.
-    if ((uint32_t)(now_us-last_step_us) < step_interval_us) return;
-    last_step_us=now_us;
-    if (position_steps!=target_steps) {
-        emit_step(target_steps>position_steps?1:-1);
-    } else if (jog_active) {
-        jog_active=false;disable_motor();state="NOT_REFERENCED";
-    }
+    xt_wsr_ps(ps);
+    lastPulse=micros();
 }
-ReefStepperReport reef_stepper_report(void) {
-    ReefStepperReport r={uart_ok,homing,referenced,fault,sg_result,
-                         position_steps,target_steps,state};
-    return r;
-}
-float reef_stepper_estimated_deg(void) {
-    return (float)position_steps*360.0f/config.steps_per_rev;
-}
-
-#endif // REEFSWEEP_MOTOR_TMC2209
+#endif

@@ -44,3 +44,6 @@ void reef_settings_reconcile_calibration(const ReefController &controller);
 bool reef_settings_capture_profile_parameters(const ReefController &controller);
 
 bool reef_settings_profile_geometry_editable(void);
+
+uint16_t reef_saved_span();
+bool reef_save_span(uint16_t pulses);

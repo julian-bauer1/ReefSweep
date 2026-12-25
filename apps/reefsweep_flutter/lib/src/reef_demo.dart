@@ -11,7 +11,7 @@ import 'profiles_models.dart';
 /// 1..6 contiguous zones with individual speed and transition pauses.
 /// This does not simulate real motor mechanics, faults or measured position.
 class ReefDemoController {
-  static const String firmwareBaseline = '0.9.4-dev';
+  static const String firmwareBaseline = '0.9.5-dev';
   static const double accelerationDegS2 = 40.0;
   static const int endpointDwellMs = 500;
   static const int tickMs = 20;

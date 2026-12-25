@@ -47,6 +47,15 @@ bool serial_command_is(const char *line,const char *command) {
         (line[n]==0 || line[n]==' ' || line[n]=='\t');
 }
 void handle_serial_command(const char *line) {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_stepper_report().referencing){
+        if(!strcmp(line,"off") || !strcmp(line,"stop") || !strcmp(line,"homecancel") || !strcmp(line,"!")){
+            reef_stepper_cancel_reference();reef_controller_off(&controller);
+            Serial.println("SG115 ABORT");
+        }else Serial.println("SG115 busy: off cancels");
+        return;
+    }
+#endif
     if (strcmp(line, "save") == 0) {
         if (controller.mode==REEF_MODE_CALIBRATION) {
             Serial.println("ERR: finish calibration before saving");return;
@@ -69,9 +78,10 @@ void handle_serial_command(const char *line) {
         Serial.print(" fault="); Serial.println(d.fault?"yes":"no");
         return;
     }
-    if (strcmp(line,"home")==0) {
-        if (controller.armed) {Serial.println("ERR: motor must be OFF");return;}
-        Serial.println(reef_stepper_begin_reference()?"OK: homing started":"ERR: check UART and SG threshold");
+    if (!strcmp(line,"home")){Serial.println("ERR: use home centered");return;}
+    if (strcmp(line,"home centered")==0) {
+        if (controller.armed || controller.mode!=REEF_MODE_STOPPED) {Serial.println("ERR: motor must be OFF");return;}
+        Serial.println(reef_stepper_begin_reference()?"OK: homing started":"ERR: check UART, power and 3200 steps per rev");
         return;
     }
     if (strcmp(line,"homecancel")==0) {
@@ -82,7 +92,7 @@ void handle_serial_command(const char *line) {
         const long delta=strtol(line+8,&tail,10);
         const bool valid=tail!=line+8 && *tail==0 && delta>=-40 && delta<=40;
         Serial.println(valid && reef_stepper_usb_jog((int16_t)delta)?
-            "OK: limited unreferenced USB jog":"ERR: jog denied (max 40/command, 160/boot)");
+            "OK: limited unreferenced USB jog":"ERR: unreferenced jog disabled in SG115");
         return;
     }
 #endif
@@ -168,6 +178,10 @@ void print_status() {
 }
 
 void setup() {
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    digitalWrite(REEF_STEPPER_ENN_GPIO,HIGH);
+    pinMode(REEF_STEPPER_ENN_GPIO,OUTPUT);
+#endif
     Serial.begin(115200);
     delay(250);
     Serial.println();
@@ -227,11 +241,7 @@ void setup() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     // Never auto-resume a stepper sweep on boot: its absolute position is unknown.
     reef_settings_set_autostart(false);
-    if (reef_settings_service_config().auto_home) {
-        if (reef_stepper_begin_reference())
-            Serial.println("BOOT: Smartcalibration started with fixed home speed");
-        else Serial.println("BOOT: Smartcalibration blocked (UART/SG threshold)");
-    }
+    Serial.println("SG115 OFF. Confirm mechanical center before 'home centered'.");
 #else
     if (reef_settings_autostart()) {
         initial_autostart_pending=true;
@@ -252,6 +262,13 @@ void loop() {
     }
     process_serial();
     const uint32_t now = millis();
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(reef_reference_service(controller)){
+        if(!reef_reference_fast())reef_network_loop();
+        delay(0);
+        return;
+    }
+#endif
     if ((uint32_t)(now - last_service_ms) >= SERVICE_PERIOD_MS) {
         last_service_ms = now;
         reef_network_profile_tick();
@@ -265,18 +282,7 @@ void loop() {
     }
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     reef_stepper_service(micros(),now);
-    // Reference establishes the coordinate frame; do not issue any movement.
-    static bool previous_reference=false;
-    const bool referenced_now=reef_stepper_report().referenced;
-    if (referenced_now && !previous_reference) {
-        const float origin=reef_stepper_estimated_deg();
-        reef_controller_off(&controller);
-        controller.planner.commanded_deg=origin;
-        controller.manual_target_deg=origin;
-        reef_settings_set_last_commanded_deg(origin);
-        Serial.print("REFERENCE OK at logical angle ");Serial.println(origin,1);
-    }
-    previous_reference=referenced_now;
+    if(reef_stepper_report().fault && controller.armed)reef_controller_off(&controller);
 #endif
     if (initial_autostart_pending && (int32_t)(now-initial_autostart_ready_ms)>=0) {
         initial_autostart_pending=false;

@@ -24,3 +24,12 @@ bool reef_stepper_apply_parameters(const ReefServiceConfig &cfg);
 ReefStepperReport reef_stepper_report(void);
 float reef_stepper_estimated_deg(void);
 void reef_stepper_set_velocity(float degrees_per_second);
+
+#include "reef_app/controller.h"
+bool reef_reference_service(ReefController &app);
+bool reef_reference_fast();
+bool reef_reference_interval(unsigned minutes);
+unsigned reef_reference_minutes();
+unsigned reef_reference_span();
+int reef_reference_residual();
+unsigned reef_reference_early();

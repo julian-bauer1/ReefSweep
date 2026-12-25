@@ -154,9 +154,20 @@ footer{max-width:1060px;margin:0 auto 24px;padding:0 18px;color:#9db5bf;font-siz
 
 </main>
 <main id="pageDebug" class="page" hidden>
+<section class="card full" id="sgCard" hidden>
+<h2>Schrittmotor · SG115</h2>
+<p class="hint">Nur am trockenen Prüfstand. Aus der Mitte werden beide Anschläge angefahren. Danach hält der Motor die Mitte. AUS löscht die Positionsreferenz.</p>
+<div id="sgState" class="notice" role="status"></div>
+<div class="grid"><button id="sgHome" class="primary" onclick="sgHome()">Beide Anschläge kalibrieren</button>
+<button onclick="sgRequest({cmd:'cancel'})">Motor AUS</button><button onclick="sgRequest()">Status lesen</button></div>
+<label for="sgInterval">Links nachreferenzieren · gilt bis zum Neustart</label>
+<select id="sgInterval"><option value="0">Deaktiviert</option><option value="1">1 min · Prüfstand</option><option value="60">1 Stunde</option><option value="360">6 Stunden</option><option value="1440">24 Stunden</option></select>
+<button id="sgSet" onclick="sgRequest({cmd:'interval',minutes:$('sgInterval').value})">Intervall übernehmen</button>
+<p class="hint">Erst am linken Umkehrpunkt. Die Bewegung kann den Profilbereich verlassen. Der Webserver pausiert während schneller Suchfahrten. Motorversorgung zum Abschalten erreichbar halten.</p>
+</section>
 <section class="card full"><h2>Diagnose</h2><p class="hint">Status beim Öffnen geladen; anschließend nur auf Anforderung aktualisiert. Die Position ist ein Sollwert, keine gemessene Motorposition.</p><button class="mini" onclick="refresh()">Diagnose aktualisieren</button><div id="debugGrid" class="stats"></div>
 <div class="pills"><span class="pill" id="armed">Servo AUS</span><span class="pill" id="debugMode">STOPPED</span></div><div id="details" class="hint" style="margin-top:10px"></div></section>
-<section class="card"><h2>Start nach Neustart</h2><div class="notice" id="autoBootState">Wiederanlauf-Einstellung wird geladen…</div>
+<section id="bootOptions" class="card"><h2>Start nach Neustart</h2><div class="notice" id="autoBootState">Wiederanlauf-Einstellung wird geladen…</div>
 <div class="grid" style="margin-top:8px"><button id="bootOnBtn" aria-pressed="false" onclick="setBootAuto(true)">Automatik EIN</button><button id="bootOffBtn" aria-pressed="false" onclick="setBootAuto(false)">Automatik AUS</button></div></section>
 <section class="card full"><h2>Technische Bewegungsparameter</h2>
 <p class="hint">Beschleunigung und äußere Endlagenpause – live änderbar.</p>
@@ -166,7 +177,7 @@ footer{max-width:1060px;margin:0 auto 24px;padding:0 18px;color:#9db5bf;font-siz
 <div class="grid" style="margin-top:12px"><button class="primary" id="configApplyBtn" onclick="applyConfig(false)">Live übernehmen</button><button id="configSaveBtn" onclick="applyConfig(true)">Übernehmen &amp; speichern</button></div>
 <div class="hint" id="saveStatus">Flash-Speicherstatus wird geladen…</div>
 </section>
-<section class="card"><h2>Kalibrierassistent (180-Grad-Servo)</h2>
+<section id="servoCal" class="card"><h2>Kalibrierassistent (180-Grad-Servo)</h2>
 <p class="hint">Nur bei freier Mechanik kalibrieren. Position ist beim Servo ein Sollwert, keine Messung.</p>
 <div class="grid"><button class="primary" onclick="calib('begin')">Kalibrierung starten</button><button class="danger" onclick="calib('abort')">Abbrechen / Servo AUS</button></div>
 <div class="grid" style="margin-top:10px"><button onclick="calib('jog',-1)">-1 Grad</button><button onclick="calib('jog',-0.2)">-0.2 Grad</button><button onclick="calib('jog',0.2)">+0.2 Grad</button><button onclick="calib('jog',1)">+1 Grad</button></div>
@@ -238,6 +249,25 @@ function updateDebug(s){
 // The ESP8266 handles HTTP cooperatively. Serialize browser requests,
 // including POSTs, so the live position poll cannot race a motor command.
 let httpTail=Promise.resolve();
+let sgTimer;
+async function sgRequest(values){
+ clearTimeout(sgTimer);
+ try{
+  const d=await call('service',values);
+  if(d.motor_kind!==2)return;
+  $('sgCard').hidden=false;$('servoCal').hidden=true;$('bootOptions').hidden=true;
+  $('sgState').textContent=d.driver_state+' · '+(d.referenced?'Referenziert':'Position unbekannt')+
+    ' · Weg '+(d.span||'–')+' · gespeichert '+(d.saved_span||'–')+' Pulse · SG '+d.sg_result+
+    ' · Abweichung '+d.residual+' · frühe Interrupts '+d.early;
+  $('sgHome').disabled=d.referenced||d.referencing;
+  $('sgSet').disabled=d.referencing;
+  $('sgInterval').value=String(d.reference_minutes);
+  if(d.referencing)sgTimer=setTimeout(()=>sgRequest(),1000);
+ }catch(e){notify(e.message);}
+}
+function sgHome(){
+ if(confirm('Nocke mittig, Weg frei und beide Anschläge montiert? Der Motor startet sofort.'))sgRequest({cmd:'home',centered:1});
+}
 async function call(path,values){
  let release;
  const slot=new Promise(resolve=>{release=resolve;});
@@ -603,7 +633,7 @@ async function refresh(skipZoneFetch=false){if(busy||uploadingFirmware)return fa
   drawZoneArc({error:'Zonen nicht geladen',left:NaN,right:NaN,count:0,bounds:[],speeds:[]});
   if(!skipZoneFetch&&!zoneFetchBusy && Date.now()>=zoneNextRetryAt)void getZones();
  }
- $('mode').textContent=s.mode;$('armed').textContent=s.armed?'Servo FREI':'Servo AUS';
+ $('mode').textContent=s.mode;$('armed').textContent=s.armed?'Motor aktiv':'Motor AUS';
  $('zoneState').textContent=s.zone_count>0?'Zone '+(s.zone_index+1)+' von '+s.zone_count:'Keine Zone';
  if(zonesLoaded)zoneInputs();
  $('calInfo').textContent=s.mode==='CALIBRATION' ? ('Kalibriermodus: '+p.toFixed(1)+' Grad'+(s.calibration_settled?' (stillstehend)':' (faehrt)')) : 'Kalibrierung nicht aktiv';
@@ -650,7 +680,7 @@ async function refresh(skipZoneFetch=false){if(busy||uploadingFirmware)return fa
    info.textContent=messages[s.connection_state]||'Noch keine Heim-WLAN-Verbindung.';
    address.replaceChildren();
  }
- if(first){first=false;syncTuningFields(s.config);getZones();if(debugPage)scanWifi();void loadProfiles(true);}
+ if(first){first=false;syncTuningFields(s.config);getZones();if(debugPage){sgRequest();scanWifi();}void loadProfiles(true);}
  return true;
  }catch(e){
    $('netstatus').textContent='ReefSweep momentan nicht erreichbar';
