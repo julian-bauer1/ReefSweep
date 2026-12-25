@@ -173,7 +173,7 @@ class ReefApi {
         await get(host, 'wifi/scan${refresh ? '?refresh=1' : ''}'),
       );
 
-  Future<void> configureWifi(String host, String ssid, String password) async {
+  Future<void> configureWifi(String host, String ssid, String password, {String? expectedId}) async {
     final bytes = utf8.encode(ssid).length;
     if (bytes == 0 ||
         bytes > 32 ||
@@ -184,7 +184,7 @@ class ReefApi {
         'SSID oder WLAN-Passwort hat eine ungültige Länge',
       );
     }
-    await post(host, 'wifi', {'ssid': ssid, 'password': password});
+    await post(host, 'wifi', {'ssid': ssid, 'password': password, if (expectedId != null) 'device_id':expectedId});
   }
 
   /// Only the same device reached through the home-network interface may

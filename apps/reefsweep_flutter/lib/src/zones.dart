@@ -65,8 +65,8 @@ class _ReefZoneEditorState extends State<ReefZoneEditor> {
   }
 
   void _count(int next) {
-    final l = double.tryParse(left.text.replaceAll(',', '.')) ?? -30;
-    final r = double.tryParse(right.text.replaceAll(',', '.')) ?? 30;
+    final l = double.tryParse(left.text.replaceAll('−', '-').replaceAll(',', '.')) ?? -30;
+    final r = double.tryParse(right.text.replaceAll('−', '-').replaceAll(',', '.')) ?? 30;
     setState(() {
       count = next;
       error = null;
@@ -77,7 +77,7 @@ class _ReefZoneEditorState extends State<ReefZoneEditor> {
   }
 
   double _float(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', '.')) ?? double.nan;
+      double.tryParse(c.text.trim().replaceAll('−', '-').replaceAll(',', '.')) ?? double.nan;
   int _int(TextEditingController c) => int.tryParse(c.text.trim()) ?? -1;
 
   ReefZones _read() => ReefZones(
@@ -146,16 +146,17 @@ class _ReefZoneEditorState extends State<ReefZoneEditor> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!incomplete && z.validate() == null)
-            Card(
+          Text('Arbeitsbereich ${z.minSafety}° bis ${z.maxSafety}°'),
+          IgnorePointer(ignoring: incomplete || z.validate() != null, child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(children: [
                   ReefArcEditor(
                     key: const Key('zone-arc-editor'),
-                    zones: z,
+                    zones: z.validate()==null && !incomplete ? z : widget.initial,
                     position: 0,
-                    handles: <double>[z.left, ...z.boundaries, z.right],
+                    handles: z.validate()==null && !incomplete ? <double>[z.left, ...z.boundaries, z.right]
+                        : [widget.initial.left,...widget.initial.boundaries,widget.initial.right],
                     onHandleChanged: _moveHandle,
                   ),
                   const SizedBox(height: 8),
@@ -163,7 +164,7 @@ class _ReefZoneEditorState extends State<ReefZoneEditor> {
                     style: Theme.of(context).textTheme.bodySmall),
                 ]),
               ),
-            ),
+            )),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
             initialValue: count,
@@ -183,6 +184,13 @@ class _ReefZoneEditorState extends State<ReefZoneEditor> {
           Row(
             children: [
               Expanded(child: _field('Links', left)),
+              IconButton(tooltip: 'Vorzeichen links', icon: const Text('±'),
+                onPressed: () => setState(() {
+                  final t=left.text.trim().replaceAll('−','-');
+                  left.text=t.startsWith('-')?t.substring(1):'-$t';
+                  left.selection=TextSelection.collapsed(offset:left.text.length);
+                  error=null;
+                })),
               const SizedBox(width: 10),
               Expanded(child: _field('Rechts', right)),
             ],

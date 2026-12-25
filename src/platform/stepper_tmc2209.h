@@ -17,7 +17,7 @@ struct ReefStepperReport {
 ReefMotor reef_tmc2209_motor(void);
 void reef_stepper_service(uint32_t now_us, uint32_t now_ms);
 bool reef_stepper_probe(void); /* may retry after motor power is connected */
-bool reef_stepper_begin_reference(void);
+bool reef_stepper_begin_reference(bool from_here=false);
 void reef_stepper_cancel_reference(void);
 bool reef_stepper_usb_jog(int16_t signed_steps); /* <=40/command, <=160/boot */
 bool reef_stepper_apply_parameters(const ReefServiceConfig &cfg);
@@ -30,6 +30,15 @@ bool reef_reference_service(ReefController &app);
 bool reef_reference_fast();
 bool reef_reference_interval(unsigned minutes);
 unsigned reef_reference_minutes();
+unsigned reef_reference_remaining();
+unsigned reef_reference_speed();
+int reef_reference_side();
+bool reef_reference_options(unsigned minutes,unsigned speed,int side);
+unsigned reef_uart_bad();
+unsigned reef_uart_timeouts();
+unsigned reef_drv_status();
+unsigned reef_gstat();
+const char *reef_last_stop();
 unsigned reef_reference_span();
 int reef_reference_residual();
 unsigned reef_reference_early();

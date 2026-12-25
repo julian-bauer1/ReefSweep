@@ -331,7 +331,9 @@ class ReefZones {
         left < minSafety ||
         right > maxSafety ||
         right - left < 1) {
-      return 'Schwenkgrenzen außerhalb der Kalibrierung';
+      if (!left.isFinite || !right.isFinite) return 'Bitte beide Winkel vollständig eingeben.';
+      if (right-left<1) return 'Links muss mindestens 1° kleiner als rechts sein.';
+      return 'Zulässiger Arbeitsbereich: $minSafety° bis $maxSafety°. Bereich in Debug prüfen.';
     }
     var prev = left;
     for (final b in [...boundaries, right]) {

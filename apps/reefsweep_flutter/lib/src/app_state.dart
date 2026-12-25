@@ -92,7 +92,7 @@ class ReefAppState extends ChangeNotifier {
   }
 
   Future<void> forget(String id) async {
-    devices.remove(id); statuses.remove(id); offline.remove(id);
+    devices.remove(id); discovered.remove(id); statuses.remove(id); offline.remove(id);
     notifyListeners(); await storage.save(devices.values.toList());
   }
 
@@ -144,6 +144,12 @@ class ReefAppState extends ChangeNotifier {
     }
   }
 
+  Future<void> reconnect(String id) async {
+    if (_disposed || !devices.containsKey(id)) return;
+    await _refreshDevice(id);
+    if (!_disposed && offline.contains(id)) await rescan();
+  }
+
   Future<void> _refreshDevice(String id) async {
     final d = devices[id];
     if (d == null || _disposed) return;
@@ -167,6 +173,15 @@ class ReefAppState extends ChangeNotifier {
     } catch (_) {
       if (_disposed || devices[id]?.host != d.host) return;
       offline.add(id);
+      // DHCP fallback for saved ReefSweep IDs. Never send a motor command.
+      if (RegExp(r'^reefsweep-[0-9a-fA-F]+$').hasMatch(id) && d.host != '$id.local') {
+        try {
+          final candidate = await api.identify('$id.local');
+          if (!_disposed && devices[id]?.host == d.host && candidate.id == id) {
+            await _deviceFound(candidate);
+          }
+        } catch (_) { /* manual scan remains available */ }
+      }
     }
     notifyListeners();
   }

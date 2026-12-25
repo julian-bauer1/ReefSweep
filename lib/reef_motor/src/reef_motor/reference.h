@@ -4,7 +4,7 @@
 // No pin access. A bounded driver must execute one request at a time.
 // The driver owns STEP limits, ramp, UART validation, enable and independent timeout.
 namespace reef_motor {
-enum class Phase { Unknown, First, ReleaseRight, Across, ReleaseLeft, Back, Center, Ready, Approach, Touch, Return, Fault };
+enum class Phase { Unknown, First, ClearLeft, VerifyLeft, ReleaseRight, Across, ReleaseLeft, Back, Center, Ready, Approach, Touch, Return, Fault };
 enum class Outcome { Limit, SettledZero, DriverError };
 enum class Error { None, Abort, Timeout, Driver, Stale, Count, Miss, Early, Geometry };
 struct Command {
@@ -21,7 +21,7 @@ struct Command {
 struct Policy {
     uint32_t interval_ms=0;       // opt in; based on time since last success
     uint32_t slow_millideg_s=5000;
-    bool allow_left=false, allow_right=false;
+    bool allow_left=false, allow_right=false, allow_backoff=false;
 };
 class Reference {
     Phase phase_=Phase::Unknown;
@@ -61,6 +61,7 @@ public:
     bool busy() const{return cmd_.token!=0;}
     Command command() const{return cmd_;}
     int32_t span() const{return phase_==Phase::Center ? 0 : width_;}
+    uint32_t elapsed(uint32_t now) const {return uint32_t(now-last_);}
     int32_t last_residual() const{return residual_;}
     void invalidate(){phase_=Phase::Unknown;cmd_={};width_=0;error_=Error::None;}
     void cancel(){if(busy())fail(Error::Abort);}
@@ -75,6 +76,13 @@ public:
         fast(Phase::First,-1640,now,1280,1620);
         return true;
     }
+    // First hit is only a candidate. Validate through two full traversals.
+    bool calibrate_from_here(uint32_t now){
+        if(busy())return false;
+        invalidate(); release_=128; across_=0; residual_=0;
+        fast(Phase::First,-3120,now,80,3096);
+        return true;
+    }
     // Position is the adapter's estimated pulse offset from the calibrated center.
     bool at_turn(uint32_t now,int32_t pos,int side,const Policy &p){
         if(phase_!=Phase::Ready || !p.interval_ms || p.interval_ms>0x7fffffffU ||
@@ -85,10 +93,12 @@ public:
         if(pos<=-half || pos>=half)return fail(Error::Geometry);
         if(side*pos<0)return false; // wait for the nearer side
         const int32_t remaining=(side<0?half:width_-half)-side*pos;
-        if(remaining<=lead)return false; // no room for slow approach and ramp
+        // Near a stop, first move back into the usable range for the SG ramp.
+        if(remaining<=lead && !p.allow_backoff)return false;
         distance_=remaining; side_=side; resume_pos_=pos;
         slow_=uint32_t((112500000ULL+p.slow_millideg_s/2)/p.slow_millideg_s);
-        issue(Phase::Approach,side*(distance_-lead),slow_,now);
+        if(distance_==lead)start_touch(now);
+        else issue(Phase::Approach,side*(distance_-lead),slow_,now);
         return true;
     }
     bool complete(uint32_t token,uint32_t sent,Outcome outcome,uint32_t now){
@@ -106,7 +116,14 @@ public:
             if(sent!=cap)return fail(Error::Count);
         }
         switch(phase_){
-        case Phase::First:fast(Phase::ReleaseRight,release_,now);break;
+        case Phase::First:
+            // Starting on the stop can hide contact during the initial ramp.
+            // Back away once and reacquire it from a known minimum distance.
+            if(sent<160)fast(Phase::ClearLeft,256,now);
+            else fast(Phase::ReleaseRight,release_,now);
+            break;
+        case Phase::ClearLeft:fast(Phase::VerifyLeft,-384,now,96,352);break;
+        case Phase::VerifyLeft:fast(Phase::ReleaseRight,release_,now);break;
         case Phase::ReleaseRight:
             fast(Phase::Across,3120-release_,now,2760-release_,3096-release_);break;
         case Phase::Across:

@@ -71,6 +71,7 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
     final travel = int.tryParse(_fields['travel_deg']?.text ?? '') ??
         (_service['travel_deg'] as num?)?.toInt() ??
         180;
+    if (_service['home_free']==true && travel==325) return 'Mechanik 325° · Arbeitsbereich ±157,5°';
     return 'Verfahrbereich: ±${(travel / 2).toStringAsFixed(1)}°';
   }
 
@@ -212,7 +213,7 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
               'Der Entwicklermodus ist keine Sicherheitsauthentifizierung.'),
           const SizedBox(height: 16),
           if (_stepper) ...[
-            const Text('TMC2209 · Smartkalibrierung',
+            const Text('TMC2209 · Treiberparameter',
                 style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             for (final field in stepperFields.entries)
@@ -220,12 +221,14 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: TextField(
                       controller: _fields[field.key],
+                      readOnly: _service['home_free']==true && field.key!='travel_deg',
                       keyboardType: TextInputType.number,
                       onChanged: field.key == 'travel_deg'
                           ? (_) => setState(() {})
                           : null,
                       decoration: InputDecoration(
-                          labelText: field.value,
+                          labelText: _service['home_free']==true && field.key=='travel_deg'
+                              ? 'Bereich 90–315° oder V5.2 mit 325°' : field.value,
                           border: const OutlineInputBorder()))),
             DropdownButtonFormField<int>(
                 initialValue: _direction,
@@ -235,7 +238,7 @@ class _ReefDeveloperOptionsPageState extends State<ReefDeveloperOptionsPage> {
                   DropdownMenuItem(value: -1, child: Text('Links (-1)')),
                   DropdownMenuItem(value: 1, child: Text('Rechts (+1)')),
                 ],
-                onChanged: (v) {
+                onChanged: _service['home_free']==true ? null : (v) {
                   if (v != null) setState(() => _direction = v);
                 }),
             const SizedBox(height: 10),

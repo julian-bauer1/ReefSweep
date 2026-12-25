@@ -27,7 +27,12 @@ struct DriverReport {
 } report{};
 Reference ref;
 TurnBridge bridge;
-Policy policy;
+Policy initial_policy(){
+    Policy p;p.interval_ms=3600000U;p.allow_left=true;p.allow_backoff=true;
+    return p;
+}
+Policy policy=initial_policy();
+const char *lastStop="NONE";
 ReefServiceConfig config=reef_service_defaults();
 bool trusted=false,fault=false,uart_ok=false,calibrating=false;
 int32_t position=0,target=0;
@@ -176,10 +181,18 @@ void powerOff(){
     halt();trusted=false;target=position;
 }
 void fail(const char *why){
-    powerOff();fault=true;state=why;
+    powerOff();fault=true;lastStop=why;
+    Serial.print("SG96 STOP cause=");Serial.print(why);
+    Serial.print(" phase=");Serial.print(state);Serial.print(" ms=");Serial.print(millis());
+    Serial.print(" drv=");Serial.print(report.status);Serial.print(" gstat=");Serial.print(unsigned(report.gstat));
+    Serial.print(" crc=");Serial.print(unsigned(driver.CRCerror));Serial.print(" bad=");Serial.print(reefStats.bad);
+    Serial.print(" timeout=");Serial.print(reefStats.timeouts);Serial.print(" sent=");Serial.println(unsigned(sent));
+    state=why;
 }
 const char *phaseName(Phase p){
     switch(p){
+    case Phase::ClearLeft:return "CLEAR_LEFT";
+    case Phase::VerifyLeft:return "VERIFY_LEFT";
     case Phase::First:return "HOME_LEFT";
     case Phase::ReleaseRight:return "RELEASE_RIGHT";
     case Phase::Across:return "SEEK_RIGHT";
@@ -209,6 +222,7 @@ struct Hardware {
     bool start(const Command &c){
         leg=c;
         state=phaseName(c.phase);
+        Serial.print("SG96 BEGIN ");Serial.print(state);Serial.print(" cap=");Serial.println(c.pulses);
         const bool first=c.phase==Phase::First,positive=c.pulses>0;
         const uint32_t count=uint32_t(positive?c.pulses:-c.pulses);
         const bool rapid=c.period_us==833;
@@ -252,7 +266,9 @@ struct Hardware {
             sg=driver.SG_RESULT();
             if(!clean() || sg>510 || (sg&1U) || expired)return true;
             sampled=sent;
-            hit=running && first>=80 && sg==0;
+            // After a start on the stop the first 80 steps may have been lost.
+            hit=running && first>=80 && sg==0 &&
+                (leg.phase!=Phase::ClearLeft || first>=112);
         }
         if(running && !hit)return false;
         if(!holdTimer(hit))return true;
@@ -289,12 +305,16 @@ bool arm(void *,float angle){
 }
 void command(void*,float angle){
     if(!trusted || ref.busy() || fault)return;
-    if(!isfinite(angle) || fabsf(angle)>float(config.travel_deg)*0.5f ||
-       fabsf(angle)>135.0f){fail("OUT_OF_RANGE");return;}
+    if(!isfinite(angle) || fabsf(angle)>reef_service_axis_max_deg(config) ||
+       fabsf(angle)>157.5f){fail("OUT_OF_RANGE");return;}
     target=lroundf(angle*(3200.0f/360.0f));
 }
 void hold(void*){target=position;}
-void release(void*){const char *why=state;cancel();if(fault)state=why;}
+void release(void*){
+    if(expired && !fault)fail("TIMER_EXPIRED");
+    const char *why=state;cancel();if(fault)state=why;
+    Serial.print("SG96 OFF ms=");Serial.print(millis());Serial.print(" state=");Serial.println(state);
+}
 ReefMotorCapabilities capabilities(void*){
     return {REEF_MOTOR_STEPPER,reef_service_axis_min_deg(config),
             reef_service_axis_max_deg(config),false,true,true};
@@ -303,7 +323,7 @@ ReefMotorFeedback feedback(void*){
     const bool valid=trusted && !expired && !fault;
     return {valid,reef_stepper_estimated_deg(),valid,fault || expired,int32_t(sg)};
 }
-bool reference(void*){return false;} // only explicit centered commissioning
+bool reference(void*){return false;} // explicit commissioning only
 }
 ReefMotor reef_tmc2209_motor(){
     return {initialize,arm,command,hold,release,nullptr,nullptr,capabilities,feedback,reference};
@@ -327,10 +347,10 @@ bool reef_stepper_probe(){
     state=uart_ok?"NOT_REFERENCED":"UART_CONFIG_FAILED";
     return uart_ok;
 }
-bool reef_stepper_begin_reference(){
+bool reef_stepper_begin_reference(bool from_here){
     if(config.steps_per_rev!=3200 || !reef_stepper_probe())return false;
     early=0;
-    calibrating=ref.calibrate(millis(),true);
+    calibrating=from_here?ref.calibrate_from_here(millis()):ref.calibrate(millis(),true);
     if(calibrating)state="STARTING";
     return calibrating;
 }
@@ -354,8 +374,28 @@ unsigned reef_reference_early(){return early;}
 int reef_reference_residual(){return ref.last_residual();}
 unsigned reef_reference_minutes(){return policy.interval_ms/60000U;}
 bool reef_reference_interval(unsigned minutes){
-    if(minutes>1440 || ref.busy() || bridge.active())return false;
-    policy.interval_ms=minutes*60000U;policy.allow_left=minutes!=0;
+    return reef_reference_options(minutes,reef_reference_speed(),reef_reference_side());
+}
+unsigned reef_reference_speed(){return policy.slow_millideg_s/1000U;}
+int reef_reference_side(){return policy.allow_right?1:-1;}
+unsigned reef_uart_bad(){return reefStats.bad;}
+unsigned reef_uart_timeouts(){return reefStats.timeouts;}
+unsigned reef_drv_status(){return report.status;}
+unsigned reef_gstat(){return report.gstat;}
+const char *reef_last_stop(){return lastStop;}
+unsigned reef_reference_remaining(){
+    if(!policy.interval_ms || !trusted || ref.busy())return 0;
+    const uint32_t elapsed=ref.elapsed(millis());
+    return elapsed>=policy.interval_ms?0:(policy.interval_ms-elapsed+999)/1000;
+}
+bool reef_reference_options(unsigned minutes,unsigned speed,int side){
+    if(minutes>1440 || !speed || speed>10 || (side!=-1 && side!=1) ||
+       ref.busy() || bridge.active())return false;
+    policy.interval_ms=minutes*60000U;
+    policy.slow_millideg_s=speed*1000U;
+    policy.allow_left=side<0;policy.allow_right=side>0;
+    Serial.print("SG96 interval_min=");Serial.print(minutes);Serial.print(" side=");Serial.print(side);
+    Serial.print(" max_deg_s=");Serial.println(speed);
     return true;
 }
 
@@ -367,12 +407,16 @@ bool reef_reference_service(ReefController &app){
         bridge.abort(app,ref);executor.abort(ref);return true;
     }
     if(!ref.busy() && trusted && !expired && !fault && position==target){
-        bridge.begin(app,ref,policy,now,position,true);
+        if(bridge.begin(app,ref,policy,now,position,true)){
+            Serial.print("SG96 REFERENCE outside profile, start_steps=");Serial.println(position);
+        }
     }
     if(!ref.busy())return false;
     if(bridge.active()){
         bridge.service(app,ref,now);
-        if(!bridge.active()){executor.abort(ref);return true;}
+        if(!bridge.active()){
+            executor.abort(ref);fail(expired?"REF_TIMER_EXPIRED":"REF_ABORT");return true;
+        }
     }
     if(expired || !executor.service(ref,now)){
         const char *why=failureName();
@@ -383,6 +427,9 @@ bool reef_reference_service(ReefController &app){
         trusted=true;state="READY_HOLD";lastHealth=millis();
         if(calibrating){
             calibrating=false;
+            if(config.travel_deg==325 && (ref.span()<2889 || ref.span()>3020)){
+                reef_controller_off(&app);fail("SPAN_MISMATCH");return true;
+            }
             if(!reef_save_span(uint16_t(ref.span())) || !reef_controller_arm_at(&app,0)){
                 reef_controller_off(&app);fail("SAVE_OR_ARM_FAILED");return true;
             }
@@ -399,7 +446,12 @@ void reef_stepper_service(uint32_t nowUs,uint32_t now){
     if(uint32_t(now-lastKick)>=900 && !holdTimer(false)){fail("HOLD_LOST");return;}
     if(uint32_t(now-lastHealth)>=1000){
         lastHealth=now;
-        if(!healthy() || !clean() || !holding){fail("HEALTH");return;}
+        if(!healthy() || !clean() || !holding){
+            const bool badBus=driver.CRCerror || !clean();
+            if(badBus)uart_ok=false;
+            fail(expired?"HOLD_WATCHDOG":badBus?"UART_HEALTH":
+                 report.gstat?"GSTAT_FAULT":"DRV_STATUS_FAULT");return;
+        }
     }
     if(target==position || uint32_t(nowUs-lastPulse)<intervalUs)return;
     const int dir=target>position?1:-1;

@@ -38,7 +38,7 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
     super.dispose();
   }
   double _number(TextEditingController c) =>
-    double.tryParse(c.text.trim().replaceAll(',', '.')) ?? double.nan;
+    double.tryParse(c.text.trim().replaceAll('−', '-').replaceAll(',', '.')) ?? double.nan;
   ReefZonePlan _read() => ReefZonePlan(left: _number(_left), right: _number(_right),
     count: _count, boundaries: List.generate(_count - 1, (i) => _number(_boundaries[i])),
     iconIds: List.of(_icons), minSafety: widget.initial.minSafety,
@@ -121,20 +121,21 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
           'Welche Zonen aktiv sind, wie schnell sie durchfahren werden und die Pausen '
           'stellst du im jeweiligen Profil ein.'),
         const SizedBox(height: 16),
-        if (plan.validate() == null)
-          Card(child: Padding(padding: ReefUi.cardInsets,
+        Text('Arbeitsbereich ${plan.minSafety}° bis ${plan.maxSafety}°'),
+        IgnorePointer(ignoring: plan.validate()!=null, child: Card(child: Padding(padding: ReefUi.cardInsets,
             child: Column(children: [
               ReefArcEditor(
                 key: const Key('shared-zone-arc-editor'),
-                zones: plan.preview,
+                zones: plan.validate()==null ? plan.preview : widget.initial.preview,
                 position: 0,
-                handles: <double>[plan.left, ...plan.boundaries, plan.right],
+                handles: plan.validate()==null ? <double>[plan.left, ...plan.boundaries, plan.right]
+                  : [widget.initial.left,...widget.initial.boundaries,widget.initial.right],
                 onHandleChanged: _moveHandle,
               ),
               const SizedBox(height: ReefUi.compactGap),
               Text('Grenzpunkte im Kreis ziehen · Raster 1°',
                 style: Theme.of(context).textTheme.bodySmall),
-            ]))),
+            ])))),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(key: const Key('shared-zone-count'), initialValue: _count,
           decoration: const InputDecoration(labelText: 'Anzahl gemeinsamer Zonen'),
@@ -142,7 +143,14 @@ class _ReefSharedZoneEditorState extends State<ReefSharedZoneEditor> {
           onChanged: (v) { if (v != null) _changeCount(v); }),
         const SizedBox(height: 12),
         Row(children: [Expanded(child: _field('Linke Grenze', _left, 'shared-zone-left')),
-          const SizedBox(width: 12), Expanded(child: _field('Rechte Grenze', _right, 'shared-zone-right'))]),
+          IconButton(tooltip: 'Vorzeichen links', icon: const Text('±'),
+            onPressed: () => setState(() {
+              final t=_left.text.trim().replaceAll('−','-');
+              _left.text=t.startsWith('-')?t.substring(1):'-$t';
+              _left.selection=TextSelection.collapsed(offset:_left.text.length);
+              _error=null;
+            })),
+          Expanded(child: _field('Rechte Grenze', _right, 'shared-zone-right'))]),
         for (var i = 0; i < _count; i++) ...[
           const SizedBox(height: 16),
           Card(child: Padding(padding: ReefUi.cardInsets, child: Column(

@@ -1,5 +1,5 @@
-# ReefSweep – aktueller Entwicklungsstand (Firmware 0.9.5-dev, Flutter 0.2.9+19)
-**0.9.5-dev · D1 mini mit TMC2209** – [Einbauprüfung und SG115-Kalibrierung](docs/SG115_Gehaeusetest.md). Start nur nach bestätigter Mitte. Frühere Hinweise zu VACTUAL, automatischem Homing und Entwicklerparametern gelten für diesen Prüfstand nicht.
+# ReefSweep – Firmware 0.9.6-dev und Android 0.2.11+21
+**D1 mini und TMC2209** · [Testplan 0.9.6, USB-Log und App-Einrichtung](docs/Test096.md). Start nur nach Freigabe am Gerät. Bei Automatik fährt die Referenzierung über den Profilbereich hinaus.
 
 
 **Neu in 030:** Stepper-Profile mit erweitertem Verfahrbereich werden jetzt auch in der generischen Controller-Schicht gegen die tatsächlichen Motorgrenzen statt hart gegen ±90° geprüft. Profile können wieder auf „nicht konfiguriert“ zurückgesetzt werden; gemeinsame Zonengrenzen sind direkt im Kreis verschiebbar, leere Grenzfelder werden als Eingabe-Zwischenzustand akzeptiert und die Zeitplan-Handles haben größere Touchflächen. Siehe [README_PROFILE_ZONE_FIXES_030.md](README_PROFILE_ZONE_FIXES_030.md).

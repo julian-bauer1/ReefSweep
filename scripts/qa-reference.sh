@@ -16,3 +16,9 @@ flags=(-Wall -Wextra -Werror -pedantic -Ilib/reef_core/src -Ilib/reef_hal/src -I
   -DREEFSWEEP_BOARD_D1_MINI=1 -DREEFSWEEP_MOTOR_TMC2209=1 tests/native/test_sg115_driver.cpp \
   src/platform/service_profile.cpp "$out/planner.o" "$out/controller.o" -lm -o "$out/sg115"
 "$out/sg115"
+"${CC:-gcc}" -std=c11 "${flags[@]}" -c lib/reef_app/src/reef_app/profiles.c -o "$out/profiles.o"
+"${CXX:-g++}" -std=c++11 "${flags[@]}" -Itests/stubs -Iinclude \
+  -DREEFSWEEP_BOARD_D1_MINI=1 -DREEFSWEEP_MOTOR_TMC2209=1 tests/native/test_settings096.cpp \
+  src/platform/service_profile.cpp src/platform/settings.cpp "$out/planner.o" "$out/controller.o" \
+  "$out/profiles.o" -lm -o "$out/settings096"
+"$out/settings096"

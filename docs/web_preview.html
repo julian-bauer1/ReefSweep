@@ -156,14 +156,17 @@ footer{max-width:1060px;margin:0 auto 24px;padding:0 18px;color:#9db5bf;font-siz
 <main id="pageDebug" class="page" hidden>
 <section class="card full" id="sgCard" hidden>
 <h2>Schrittmotor · SG115</h2>
-<p class="hint">Nur am trockenen Prüfstand. Aus der Mitte werden beide Anschläge angefahren. Danach hält der Motor die Mitte. AUS löscht die Positionsreferenz.</p>
+<p class="hint">Nur am trockenen Prüfstand. Suche aus aktueller Lage, zuerst nach links. Beide Anschläge müssen montiert sein. Danach hält der Motor die Mitte. AUS löscht die Positionsreferenz.</p>
 <div id="sgState" class="notice" role="status"></div>
 <div class="grid"><button id="sgHome" class="primary" onclick="sgHome()">Beide Anschläge kalibrieren</button>
 <button onclick="sgRequest({cmd:'cancel'})">Motor AUS</button><button onclick="sgRequest()">Status lesen</button></div>
-<label for="sgInterval">Links nachreferenzieren · gilt bis zum Neustart</label>
-<select id="sgInterval"><option value="0">Deaktiviert</option><option value="1">1 min · Prüfstand</option><option value="60">1 Stunde</option><option value="360">6 Stunden</option><option value="1440">24 Stunden</option></select>
-<button id="sgSet" onclick="sgRequest({cmd:'interval',minutes:$('sgInterval').value})">Intervall übernehmen</button>
-<p class="hint">Erst am linken Umkehrpunkt. Die Bewegung kann den Profilbereich verlassen. Der Webserver pausiert während schneller Suchfahrten. Motorversorgung zum Abschalten erreichbar halten.</p>
+<h3>Nachreferenzierung im Automatikbetrieb</h3>
+<label for="sgInterval">Minuten (0 = aus)</label><input id="sgInterval" type="number" min="0" max="1440" value="60">
+<label for="sgSpeed">Annäherung und Rückweg · maximal °/s</label><input type="number" id="sgSpeed" min="1" max="10" value="5">
+<label for="sgSide">Seite</label><select id="sgSide"><option value="-1">Links</option><option value="1">Rechts</option></select>
+<button id="sgSet" onclick="sgOptions()">Bis zum Neustart übernehmen</button>
+<p id="sgTiming"></p><p id="sgDiag"></p>
+<p class="hint">Nach Ablauf der Frist fährt die Achse am nächsten geeigneten Umkehrpunkt über die Profilgrenze bis zum Anschlag. Bei kurzem Anlauf fährt sie davor kurz nach innen. Nach Neustart gelten 60 min, links, höchstens 5 °/s. HTTP kann während der Suche verzögert sein. Motorversorgung zum Abschalten erreichbar halten.</p>
 </section>
 <section class="card full"><h2>Diagnose</h2><p class="hint">Status beim Öffnen geladen; anschließend nur auf Anforderung aktualisiert. Die Position ist ein Sollwert, keine gemessene Motorposition.</p><button class="mini" onclick="refresh()">Diagnose aktualisieren</button><div id="debugGrid" class="stats"></div>
 <div class="pills"><span class="pill" id="armed">Servo AUS</span><span class="pill" id="debugMode">STOPPED</span></div><div id="details" class="hint" style="margin-top:10px"></div></section>
@@ -249,7 +252,12 @@ function updateDebug(s){
 // The ESP8266 handles HTTP cooperatively. Serialize browser requests,
 // including POSTs, so the live position poll cannot race a motor command.
 let httpTail=Promise.resolve();
-let sgTimer;
+let sgTimer,sgLoaded=false;
+function sgOptions(){
+ if(Number($('sgInterval').value)>0 && !confirm('Anschlagfahrt über den Profilbereich hinaus zulassen?'))return;
+ sgLoaded=false;
+ sgRequest({cmd:'interval',minutes:$('sgInterval').value,speed:$('sgSpeed').value,side:$('sgSide').value});
+}
 async function sgRequest(values){
  clearTimeout(sgTimer);
  try{
@@ -261,12 +269,18 @@ async function sgRequest(values){
     ' · Abweichung '+d.residual+' · frühe Interrupts '+d.early;
   $('sgHome').disabled=d.referenced||d.referencing;
   $('sgSet').disabled=d.referencing;
-  $('sgInterval').value=String(d.reference_minutes);
-  if(d.referencing)sgTimer=setTimeout(()=>sgRequest(),1000);
- }catch(e){notify(e.message);}
+  if(!sgLoaded){
+    $('sgInterval').value=d.reference_minutes;$('sgSpeed').value=d.ref_speed;
+    $('sgSide').value=String(d.ref_side);sgLoaded=true;
+  }
+  $('sgTiming').textContent=!d.reference_minutes?'Aus':(d.ref_side===1?'Rechts':'Links')+' · '+d.reference_minutes+' min · max. '+d.ref_speed+' °/s · '+(d.referencing?'Referenzfahrt':!d.referenced?'wartet auf Kalibrierung':d.due_s+' s bis fällig');
+  $('sgDiag').textContent='Mechanik '+d.travel_deg+'° · Betrieb ±'+d.limit_deg+'° · Schritte (geschätzt/Ziel) '+d.steps+'/'+d.target_steps+' · letzter Fehler '+d.last_stop+' · DRV '+d.drv+' · GSTAT '+d.gstat+' · UART fehlerhaft/Timeout '+d.uart_bad+'/'+d.uart_timeouts;
+
+  if(debugPage)sgTimer=setTimeout(()=>{if(!document.hidden)sgRequest();},d.referencing?1500:5000);
+ }catch(e){notify(e.message);if(debugPage)sgTimer=setTimeout(()=>sgRequest(),3000);}
 }
 function sgHome(){
- if(confirm('Nocke mittig, Weg frei und beide Anschläge montiert? Der Motor startet sofort.'))sgRequest({cmd:'home',centered:1});
+ if(confirm('Motor AUS, gesamter Weg frei und beide Anschläge montiert? Der Motor startet sofort.'))sgRequest({cmd:'home',free_start:1});
 }
 async function call(path,values){
  let release;

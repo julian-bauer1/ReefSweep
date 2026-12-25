@@ -239,6 +239,14 @@ bool reef_settings_begin(ReefMotionConfig *loaded) {
     reef_profiles_runtime_initialize(&profile_runtime);
     pending=false;failed=false;
     service_runtime=service_decode(stored.reserved_device_data);
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    // Keep an explicitly stored, smaller service envelope. Migrate only the
+    // old implicit default and never expand the actual profile endpoints.
+    if(service_runtime.travel_deg==325 &&
+       (stored.motion.safety_min_deg!=-157.5f || stored.motion.safety_max_deg!=157.5f)){
+        if(!reef_settings_apply_stepper_travel_bounds(-157.5f,157.5f))return false;
+    }
+#endif
     *loaded=stored.motion;
     return true;
 }

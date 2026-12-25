@@ -44,7 +44,7 @@ for profile in documents['maximum']['profiles']:
 assert documents['schedule']['enabled'] is True
 assert 'schedule' not in documents['schedule']
 assert documents['schedule']['entries'][1]['end_minute'] == 480
-assert set(documents['live']) == {'ok', 'position_deg', 'active_profile', 'profile_revision'}
+assert set(documents['live']) == {'ok', 'position_deg', 'active_profile', 'profile_revision', 'm', 'f', 'd'}
 assert documents['live']['active_profile'] == 2
 assert documents['active_zones']['config'] == {
     'left_deg': 0.0, 'right_deg': 60.0, 'speed_deg_s': 10.0,

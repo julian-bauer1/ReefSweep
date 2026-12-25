@@ -33,3 +33,6 @@ apps/reefsweep_flutter/android/key.properties
 
 # Generated public OTA key (never commit a private signing key)
 include/reef/ota_public_key_generated.h
+
+# Local serial diagnostics may include network metadata
+/logs/

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:reef_setup/reef_setup.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
@@ -40,6 +41,29 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
   String? error;
   String? notice;
   bool _active = true;
+  bool requesting = false;
+
+  Future<void> _connectNew() async {
+    if (busy || requesting) return;
+    setState(() {
+      stage = _SetupStage.connectAp;
+      requesting = true;
+      error = null;
+      notice = 'Wähle die passende ReefSweep-Einheit im Android-Dialog.';
+    });
+    bool connected = false;
+    try {
+      if (Platform.isAndroid) connected = await ReefSetup.connect();
+    } catch (_) {
+      connected = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      requesting = false;
+      notice = connected ? null : 'Alternativ das Geräte-WLAN manuell auswählen.';
+    });
+    if (connected) await _probeAp();
+  }
 
   ReefAppState get app => widget.state;
 
@@ -52,6 +76,7 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
 
   @override void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed && _active) {
+      if (requesting) return;
       if (stage == _SetupStage.connectAp) {
         unawaited(_probeAp());
       } else if (stage == _SetupStage.verify) {
@@ -70,6 +95,7 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
 
   @override void dispose() {
     _active = false;
+    if (Platform.isAndroid) unawaited(ReefSetup.release());
     app.removeListener(_onDiscoveryChanged);
     WidgetsBinding.instance.removeObserver(this);
     manualSsid.dispose();
@@ -183,7 +209,13 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
       if (currentlyConnected.id != setupDevice!.id) {
         throw const ReefApiException('Gerät gewechselt! Bitte richtigen ReefSweep-AP wählen.');
       }
-      await app.api.configureWifi(setupHost, ssid, password);
+      final endpoint = await app.api.wifiStatus(setupHost);
+      if (!mounted) return;
+      if (endpoint.reachedViaAp != true || endpoint.deviceId != currentlyConnected.id) {
+        throw const ReefApiException('Geräte-WLAN gewechselt. Bitte neu verbinden.');
+      }
+      await app.api.configureWifi(setupHost, ssid, password, expectedId: currentlyConnected.id);
+      if (!mounted) return;
       // Never save home Wi-Fi credentials on the phone.
       wifiPassword.clear();
       if (!mounted) return;
@@ -242,9 +274,11 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
                 stationIp = wifi.stationIp;
                 joinMessage = 'Mit „$requestedSsid“ verbunden. '
                   'WLAN-Daten wurden dauerhaft gespeichert.';
-                notice = 'Erfolgreich! Bitte Smartphone mit dem Heim-WLAN '
-                  'verbinden und die Dreheinheit dort wiederfinden.';
+                notice = 'Heimnetz wird geprüft. Falls nötig das Handy wieder ins Heim-WLAN wechseln.';
               });
+              if (Platform.isAndroid) await ReefSetup.release();
+              await Future<void>.delayed(const Duration(seconds: 2));
+              if (mounted) unawaited(_findOnHomeNetwork());
             }
             return;
           }
@@ -257,6 +291,12 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
         } catch (e) {
           // AP+STA shares one radio; channel migration can temporarily sever
           // the AP. Loss of transport is NOT proof of a bad password.
+          if (mounted && i >= 2 && !checkingHome && !joinFailed) {
+            // The AP can vanish on the channel change. Only identity and SSID
+            // verification on the station interface may finish provisioning.
+            if (Platform.isAndroid) await ReefSetup.release();
+            if (mounted) unawaited(_findOnHomeNetwork());
+          }
           if (mounted && i == 4) {
             setState(() => joinMessage =
               'Geräte-AP vorübergehend nicht erreichbar. '
@@ -286,6 +326,14 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
     if (wanted == null || checkingHome || !mounted) return;
     setState(() { checkingHome = true; error = null; });
     try {
+      if (stationIp.isNotEmpty && stationIp != setupHost) {
+        try {
+          final candidate = await app.api.identify(stationIp);
+          if (!mounted) return;
+          if (candidate.id == wanted.id) { await _completeWith(candidate); return; }
+        } catch (_) { /* fall back to mDNS */ }
+      }
+      if (!mounted) return;
       await app.rescan();
       for (var i = 0; i < 9; i++) {
         if (!mounted || stage != _SetupStage.verify) return;
@@ -335,6 +383,7 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
       throw ReefApiException('Gerät noch nicht im erwarteten Heim-WLAN '
         '„$requestedSsid“ verbunden. Einrichtung nicht bestätigt.');
     }
+    if (!mounted || stage != _SetupStage.verify) return;
     await app.addDevice(device);
     String? warning;
     try {
@@ -426,9 +475,7 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
             'erreichbar. Das Smartphone muss einmal damit verbunden werden; '
             'die IP-Adresse wird automatisch verwendet.'),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: busy ? null : () => setState(() {
-            stage = _SetupStage.connectAp; error = null;
-          }), icon: Icon(Icons.add_link),
+          FilledButton.icon(onPressed: busy ? null : _connectNew, icon: Icon(Icons.add_link),
             label: const Text('Neue Einheit ins Heim-WLAN einlernen')),
           const SizedBox(height: 16),
           TextButton.icon(onPressed: busy ? null : _addManualIp,
@@ -445,19 +492,23 @@ class _ReefAddDevicePageState extends State<ReefAddDevicePage>
           const Text('Falls Android „Ohne Internet“ meldet, „Verbunden bleiben“ '
             'auswählen. Bei Problemen mobile Daten vorübergehend ausschalten.'),
           const SizedBox(height: 12),
-          if (Platform.isAndroid) OutlinedButton.icon(onPressed: _openWifiSettings,
+          if (Platform.isAndroid) FilledButton.icon(
+            onPressed: busy || requesting ? null : _connectNew,
+            icon: const Icon(Icons.wifi_find), label: const Text('ReefSweep-WLAN suchen')),
+          if (Platform.isAndroid) OutlinedButton.icon(onPressed: requesting ? null : _openWifiSettings,
             icon: Icon(Icons.settings),
             label: const Text('Android-WLAN-Einstellungen öffnen')),
           if (Platform.isIOS) const Text('Öffne iPhone-Einstellungen → WLAN '
             'und kehre anschließend zu ReefSweep zurück.'),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: busy ? null : _probeAp,
+          FilledButton.icon(onPressed: busy || requesting ? null : _probeAp,
             icon: Icon(Icons.wifi_find),
             label: const Text('Mit neuer Dreheinheit verbinden')),
           TextButton(onPressed: () => setState(() => stage = _SetupStage.choose),
             child: const Text('Zurück zur Geräteliste')),
         ],
         if (stage == _SetupStage.configure) ...[
+          const Text('Offenes Geräte-WLAN. Nur in vertrauenswürdiger Umgebung einrichten.'),
           Text('2 · Heim-WLAN auswählen', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Text('Erkannt: ${setupDevice?.id ?? ''}'),

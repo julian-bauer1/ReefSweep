@@ -579,10 +579,14 @@ class ReefProfileSnapshot {
 }
 
 class ReefLiveSnapshot {
+  final String? mode;
+  final int? flags;
+  final int? due;
   final double position;
   final int? profileRevision;
   final int? activeProfile;
   const ReefLiveSnapshot({
+    this.mode, this.flags, this.due,
     required this.position,
     this.profileRevision,
     this.activeProfile,
@@ -593,6 +597,7 @@ class ReefLiveSnapshot {
       throw const FormatException('Ungültige Live-Sollposition');
     }
     return ReefLiveSnapshot(
+      mode: j['m'] as String?, flags: j['f'] as int?, due: j['d'] as int?,
       position: value.toDouble(),
       profileRevision: (j['profile_revision'] as num?)?.toInt(),
       activeProfile: (j['active_profile'] as num?)?.toInt(),

@@ -135,6 +135,9 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 4),
       const ReefVersionLabel(),
+      for (final unit in state.discovered.values.where((d) => !state.devices.containsKey(d.id) && d.host != '192.168.4.1'))
+        ListTile(leading: const Icon(Icons.wifi_find), title: Text('Gefunden · ${unit.name}'),
+          subtitle: Text(unit.host), onTap: _addDevice),
       if (state.error != null) Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(state.error!, style: TextStyle(color: Theme.of(context).colorScheme.tertiary)),
@@ -146,7 +149,7 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
           child: Column(children: [
             Icon(Icons.wifi_find_rounded, color: Theme.of(context).colorScheme.primary, size: 65),
             const SizedBox(height: 12),
-            Text('Noch keine Dreheinheit gefunden',
+            Text('Noch keine Dreheinheit eingerichtet',
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center),
             const SizedBox(height: 7),
@@ -180,6 +183,34 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
     ],
   );
 
+  Future<void> _remove(ReefDevice d, bool reset) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(reset ? 'WLAN der Dreheinheit löschen?' : 'Aus dieser App entfernen?'),
+      content: Text('${d.name} · ${d.id}\n\n${reset
+        ? "Nur bei Motor AUS. Die Einheit löscht ihre WLAN-Daten und startet neu. Die Profile bleiben erhalten."
+        : "Das Gerät bleibt im WLAN und läuft gegebenenfalls weiter. Du kannst es später erneut hinzufügen."}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('Abbrechen')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: Text(reset ? 'WLAN löschen' : 'Entfernen')),
+      ]));
+    if (!mounted || confirmed != true) return;
+    try {
+      if (reset) {
+        final api = state.api;
+        await api.assertIdentity(d.host, d.id);
+        final s = await api.status(d.host);
+        if (s.armed || s.mode != 'STOPPED') throw StateError('Bitte zuerst Motor AUS wählen.');
+        if (!mounted) return;
+        final result = await api.post(d.host, 'wifi/reset', {'device_id':d.id});
+        if (result['restarting'] != true) throw StateError('Neustart nicht bestätigt.');
+      }
+      await state.forget(d.id);
+      if (mounted && reset) await _addDevice();
+    } catch(e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
   Widget _deviceCard(ReefDevice device) {
     final status = state.statuses[device.id];
     final online = !state.offline.contains(device.id) && status != null;
@@ -207,7 +238,13 @@ class _ReefHomeState extends State<ReefHome> with WidgetsBindingObserver {
               color: fault ? Theme.of(context).colorScheme.error : online ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.tertiary)),
         ]),
       ),
-      trailing: Icon(Icons.chevron_right),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Dreheinheit verwalten',
+        onSelected: (choice) => _remove(device,choice=='reset'),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value:'forget',child:Text('Aus App entfernen')),
+          PopupMenuItem(value:'reset',enabled:online,child:const Text('WLAN löschen und neu einrichten')),
+        ]),
       onTap: () => Navigator.push(context, MaterialPageRoute(
         builder: (_) => ReefDevicePage(state: state, id: device.id))),
     ));

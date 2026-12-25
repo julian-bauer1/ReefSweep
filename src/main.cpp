@@ -78,10 +78,10 @@ void handle_serial_command(const char *line) {
         Serial.print(" fault="); Serial.println(d.fault?"yes":"no");
         return;
     }
-    if (!strcmp(line,"home")){Serial.println("ERR: use home centered");return;}
-    if (strcmp(line,"home centered")==0) {
+    if (!strcmp(line,"home")){Serial.println("ERR: use home free or home centered");return;}
+    if (!strcmp(line,"home centered") || !strcmp(line,"home free")) {
         if (controller.armed || controller.mode!=REEF_MODE_STOPPED) {Serial.println("ERR: motor must be OFF");return;}
-        Serial.println(reef_stepper_begin_reference()?"OK: homing started":"ERR: check UART, power and 3200 steps per rev");
+        Serial.println(reef_stepper_begin_reference(!strcmp(line,"home free"))?"OK: homing started":"ERR: check UART, power and 3200 steps per rev");
         return;
     }
     if (strcmp(line,"homecancel")==0) {
@@ -172,6 +172,18 @@ void print_status() {
     Serial.print("mode="); Serial.print(reef_controller_mode_name(controller.mode));
     Serial.print(" armed="); Serial.print(controller.armed ? "yes" : "no");
     Serial.print(" pos_cmd_deg="); Serial.print(controller.planner.commanded_deg, 2);
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    const auto report=reef_stepper_report();
+    Serial.print(" step_est=");Serial.print(report.steps);
+    Serial.print(" step_target=");Serial.print(report.target_steps);
+    Serial.print(" sg_state=");Serial.print(report.state);
+    Serial.print(" ref_min=");Serial.print(reef_reference_minutes());
+    Serial.print(" due_s=");Serial.print(reef_reference_remaining());
+    Serial.print(" fault=");Serial.print(report.fault);
+    Serial.print(" ref=");Serial.print(report.referenced);
+    Serial.print(" last_stop=");Serial.print(reef_last_stop());
+    Serial.print(" ms=");Serial.print(millis());
+#endif
     Serial.print(" motor_diag="); Serial.print(reef_controller_motor_feedback(&controller).diagnostic_value);
     Serial.print(" heap="); Serial.println(ESP.getFreeHeap());
 }
@@ -198,11 +210,13 @@ void setup() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     Serial.println("Motor: TMC2209, UART D1(RX)/D2(TX), STEP D5, DIR D6, ENN D7");
     Serial.println("TMC UART diagnostics: type 'stepdiag' in the 115200 baud serial monitor");
-    Serial.println("Sensorless reference is OFF by default; no encoder fitted.");
+    Serial.println("No automatic boot motion. After calibration: cyclic reference in AUTO, 60 min, left, max 5 deg/s.");
 #else
     Serial.print("Servo signal GPIO: "); Serial.println(REEF_SERVO_GPIO);
 #endif
+#if !defined(REEFSWEEP_MOTOR_TMC2209)
     Serial.println("BOOT: first installation stays disarmed; after commissioning, automatic resume is available");
+#endif
 
     ReefMotionConfig config = reef_motion_default_config();
     if (!reef_settings_begin(&config)) {
@@ -241,7 +255,7 @@ void setup() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     // Never auto-resume a stepper sweep on boot: its absolute position is unknown.
     reef_settings_set_autostart(false);
-    Serial.println("SG115 OFF. Confirm mechanical center before 'home centered'.");
+    Serial.println("SG115 OFF. Check both stops and clear path before home free.");
 #else
     if (reef_settings_autostart()) {
         initial_autostart_pending=true;
@@ -332,7 +346,17 @@ void loop() {
         else digitalWrite(LED_BUILTIN, HIGH);
     }
 #endif
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    static bool oldArmed=false;
+    static int oldMode=-1;
+    if(oldArmed!=controller.armed || oldMode!=int(controller.mode)){
+        oldArmed=controller.armed;oldMode=int(controller.mode);
+        print_status();last_status_ms=now;
+    }
+    if ((controller.armed || reef_stepper_report().fault) &&
+#else
     if ((controller.mode != REEF_MODE_STOPPED) &&
+#endif
         (uint32_t)(now - last_status_ms) >= STATUS_PERIOD_MS) {
         last_status_ms = now;
         print_status();

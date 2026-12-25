@@ -30,6 +30,19 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   ReefStatus? status;
   ReefZones? zones;
   Timer? timer;
+  Timer? _retry;
+  void _retryOffline() {
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 15), () async {
+      if (!mounted || widget.demo || _online) return;
+      if (_overviewVisible && !_loadingSnapshot && !busy) {
+        await widget.state.reconnect(widget.id);
+        if (!mounted) return;
+        if (_overviewVisible && widget.state.devices.containsKey(widget.id)) await _reload(forceZones: true);
+      }
+      if (mounted && !_online) _retryOffline();
+    });
+  }
   bool busy = false;
   bool _loadingSnapshot = false;
   bool _liveInFlight = false;
@@ -41,6 +54,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   int _snapshotRetryAtMs = 0;
   bool _positionStale = false;
   bool _online = false;
+  int? _liveFlags, _due;
   String? _verifiedFirmware;
   final Stopwatch _liveClock = Stopwatch()..start();
   int _nextLiveAttemptMs = 0;
@@ -160,6 +174,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
       return true;
     } catch (e) {
       _liveInitialized = false;
+      if (mounted) _retryOffline();
       _setConnectivity(false);
       if (mounted) setState(() => error = '$e');
       return false;
@@ -186,8 +201,17 @@ class _ReefDevicePageState extends State<ReefDevicePage>
       final live = await widget.state.api.liveSnapshot(host);
       if (!_overviewVisible || !_liveInitialized || _loadingSnapshot) return;
       _livePosition.value = live.position;
-      final changed = live.profileRevision != null &&
-          _profileRevision != live.profileRevision;
+      final flags = live.flags;
+      final previous = _liveFlags;
+      if (flags != null && (previous != flags || _due != live.due)) {
+        setState(() { _liveFlags = flags; _due = live.due; });
+      }
+      final motorChanged = flags != null && (live.mode != status?.mode ||
+          ((flags & 1) != 0) != status?.armed ||
+          (widget.state.devices[widget.id]?.referenceRequired == true &&
+           (((flags & 2) != 0) != status?.referenced || ((flags & 4) != 0) != status?.fault)));
+      final changed = motorChanged || (live.profileRevision != null &&
+          _profileRevision != live.profileRevision);
       if (_activeProfile != live.activeProfile) {
         setState(() => _activeProfile = live.activeProfile);
       }
@@ -224,6 +248,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
           });
         }
         if (becameOffline) {
+          _retryOffline();
           widget.state.reportDeviceReachability(widget.id, online: false);
         }
       }
@@ -380,6 +405,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _retry?.cancel();
     timer?.cancel();
     _livePosition.dispose();
     super.dispose();
@@ -402,6 +428,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
     final referenceRequired = widget.demo
         ? demoController.referenceRequired
         : widget.state.devices[widget.id]?.referenceRequired == true;
+    final inReference = ((_liveFlags ?? 0) & 8) != 0;
     final requiresReference = referenceRequired && s?.referenced != true;
     final extended = widget.demo
         ? demoController.extendedTravel
@@ -501,7 +528,10 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     : deviceConnectionMessage(error ?? 'Verbindung zu $address unterbrochen.', address)),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: _loadingSnapshot ? null : () => _reload(forceZones: true),
+                  onPressed: _loadingSnapshot ? null : () async {
+                    await widget.state.reconnect(widget.id);
+                    if (mounted) await _reload(forceZones: true);
+                  },
                   icon: const Icon(Icons.refresh),
                   label: const Text('Erneut verbinden'),
                 ),
@@ -518,6 +548,13 @@ class _ReefDevicePageState extends State<ReefDevicePage>
           const ReefVersionLabel(),
           if (!widget.demo)
             Text(firmware.isEmpty ? 'Firmware unbekannt' : '$firmwareTitle: $firmware'),
+          if (!widget.demo && referenceRequired && s?.fault == true)
+            const Text('Motorfehler · Letzten Fehler unter Geräteinstellungen → Debug prüfen.'),
+          if (inReference)
+            const Text('Referenzfahrt aktiv · Die Achse verlässt den Profilbereich.')
+          else if ((_due ?? -1) >= 0 && s?.referenced == true)
+            Text('Nachreferenzierung ${((_liveFlags ?? 0) & 16) != 0 ? "rechts" : "links"} · '
+              '${_due == 0 ? "am nächsten passenden Umkehrpunkt in Automatik" : "in $_due s fällig"} · über die Profilgrenze hinaus'),
           if (widget.demo)
             Card(
               color: Theme.of(context).colorScheme.tertiaryContainer,
@@ -571,7 +608,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     'Antrieb: ${profile.label}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  if (requiresReference)
+                  if (requiresReference && !inReference)
                     Padding(
                       padding: EdgeInsets.only(top: 8),
                       child: Text(
@@ -611,7 +648,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                       Expanded(
                         child: FilledButton.icon(
                           onPressed:
-                              busy || (requiresReference && s?.mode != 'AUTO')
+                              busy || inReference || (requiresReference && s?.mode != 'AUTO')
                                   ? null
                                   : () => _action(
                                         s?.mode == 'AUTO' ? 'stop' : 'start',
@@ -659,7 +696,7 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                   Text(
                     zones == null
                         ? 'Lädt…'
-                        : '${zones!.count} ${zones!.count == 1 ? 'Zone' : 'Zonen'} · ${zones!.left.toStringAsFixed(0)}° bis ${zones!.right.toStringAsFixed(0)}°',
+                        : '${zones!.count} ${zones!.count == 1 ? 'Zone' : 'Zonen'} · ${zones!.left.toStringAsFixed(1)}° bis ${zones!.right.toStringAsFixed(1)}°',
                   ),
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(
@@ -704,19 +741,19 @@ class _ReefDevicePageState extends State<ReefDevicePage>
                     min: zones?.minSafety ?? -90,
                     max: zones?.maxSafety ?? 90,
                     divisions:
-                        ((zones?.maxSafety ?? 90) - (zones?.minSafety ?? -90))
+                        (2 * ((zones?.maxSafety ?? 90) - (zones?.minSafety ?? -90)))
                             .round()
                             .clamp(1, 720)
                             .toInt(),
-                    label: '${manualTarget.toStringAsFixed(0)}°',
+                    label: '${manualTarget.toStringAsFixed(1)}°',
                     onChanged: (v) => setState(() => manualTarget = v),
                   ),
                   Text(
-                    '${manualTarget.toStringAsFixed(0)}°',
+                    '${manualTarget.toStringAsFixed(1)}°',
                     textAlign: TextAlign.center,
                   ),
                   OutlinedButton(
-                    onPressed: busy || requiresReference
+                    onPressed: busy || inReference || requiresReference
                         ? null
                         : () => _action('manual', angle: manualTarget),
                     child: const Text('Position anfahren'),
