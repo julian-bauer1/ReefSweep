@@ -49,9 +49,18 @@ static inline __attribute__((always_inline)) void armHold(uint32_t ticks,uint32_
     holding=true;
     timer1_write(ticks);
 }
-static inline __attribute__((always_inline)) void trip(){
+volatile unsigned tripCode=0;
+// Snapshot in ISR only. Print after the move, never from the timer.
+volatile bool inSgRead=false, tripInRead=false;
+volatile uint32_t readStartPulse=0, tripReadPulses=0, tripGap=0;
+uint32_t maxReadUs=0, maxIdleUs=0, lastReadEnd=0;
+bool haveRead=false;
+static inline __attribute__((always_inline)) void trip(unsigned reason){
     GPOS=ENN;GPOC=STEP;
-    expired=true;running=false;holding=false;
+    tripInRead=inSgRead;
+    tripGap=sent-sampled;
+    tripReadPulses=inSgRead ? sent-readStartPulse : 0;
+    tripCode=reason;expired=true;running=false;holding=false;
 }
 // Timer1 is the only STEP source during reference moves. No heap, UART or flash calls.
 void IRAM_ATTR pulse_isr(){
@@ -61,22 +70,24 @@ void IRAM_ATTR pulse_isr(){
         if(elapsed<holdCycles && holdCycles-elapsed>80000U){
             ++early;
             timer1_write((holdCycles-elapsed)>>shift);
-        }else trip();
+        }else trip(1);
         return;
     }
     if(!running)return;
-    if(uint32_t(now-heartbeat)>120000000U || uint32_t(now-lastEdge)>edgeBudget || (fast && sent-sampled>40U)){trip();return;}
+    if(uint32_t(now-heartbeat)>120000000U){trip(2);return;}
+    if(uint32_t(now-lastEdge)>edgeBudget){trip(3);return;}
+    if(fast && sent-sampled>40U){trip(4);return;}
     lastEdge=now;
     if(high){
         GPOC=STEP;high=false;
         if(sent==cap){
             running=false;
-            if(seek)trip();
+            if(seek)trip(5);
             else armHold(500000,4); // 100 ms to acknowledge a fixed move
             return;
         }
     }else{
-        if(sent>=cap){trip();return;}
+        if(sent>=cap){trip(6);return;}
         if(fast){
             const unsigned k=sent>>4;
             halfTicks=k==0?6250:k==1?4166:k==2?3125:k==3?2500:2083;
@@ -171,7 +182,19 @@ bool configure(uint8_t threshold, uint16_t current_ma) {
     return healthy();
 }
 
-bool clean(){return !driver.CRCerror && !reefStats.bad && !reefStats.timeouts;}
+unsigned recoveredSG=0;
+const char *retryPhase="NONE";
+void printDiagnostics(){
+    Serial.print(" trip=");Serial.print(unsigned(tripCode));
+    Serial.print(" sg_retry=");Serial.print(recoveredSG);
+    Serial.print(" retry_phase=");Serial.print(retryPhase);
+    Serial.print(" gap_steps=");Serial.print(unsigned(tripGap));
+    Serial.print(" in_read=");Serial.print(unsigned(tripInRead));
+    Serial.print(" read_steps=");Serial.print(unsigned(tripReadPulses));
+    Serial.print(" max_read_us=");Serial.print(unsigned(maxReadUs));
+    Serial.print(" max_idle_us=");Serial.println(unsigned(maxIdleUs));
+}
+bool clean(){return !driver.CRCerror && !reefStats.bad && reefStats.timeouts==recoveredSG;}
 bool checkPins(bool positive,bool enabled){
     uint32_t pins=driver.IOIN();
     return clean() && pins>>24==0x21U && bool(pins&1U)!=enabled &&
@@ -186,7 +209,7 @@ void fail(const char *why){
     Serial.print(" phase=");Serial.print(state);Serial.print(" ms=");Serial.print(millis());
     Serial.print(" drv=");Serial.print(report.status);Serial.print(" gstat=");Serial.print(unsigned(report.gstat));
     Serial.print(" crc=");Serial.print(unsigned(driver.CRCerror));Serial.print(" bad=");Serial.print(reefStats.bad);
-    Serial.print(" timeout=");Serial.print(reefStats.timeouts);Serial.print(" sent=");Serial.println(unsigned(sent));
+    Serial.print(" timeout=");Serial.print(reefStats.timeouts);Serial.print(" sent=");Serial.print(unsigned(sent));printDiagnostics();
     state=why;
 }
 const char *phaseName(Phase p){
@@ -242,6 +265,7 @@ struct Hardware {
         const uint32_t ps=xt_rsil(15);
         if(!holding || expired){xt_wsr_ps(ps);return false;}
         timer1_disable();holding=false;high=false;sent=0;sampled=0;
+        haveRead=false;
         cap=count;fast=rapid;seek=c.earliest!=0;
         halfTicks=rapid?6250:(c.period_us*5U+1U)/2U;
         edgeBudget=halfTicks*16U+4000000U;
@@ -263,7 +287,24 @@ struct Hardware {
         }
         if(running && fast && sent>=16){
             const uint32_t first=sent;
+            const unsigned before=reefStats.timeouts;
+            const uint32_t startUs=micros();
+            if(haveRead && startUs-lastReadEnd>maxIdleUs)maxIdleUs=startUs-lastReadEnd;
+            readStartPulse=sent;
+            inSgRead=true;
             sg=driver.SG_RESULT();
+            inSgRead=false;
+            lastReadEnd=micros();
+            haveRead=true;
+            if(lastReadEnd-startUs>maxReadUs)maxReadUs=lastReadEnd-startUs;
+            // The library already retries once. Only credit a verified second
+            // reply in this same SG read, once per explicit calibration.
+            if(calibrating && !expired && running && !recoveredSG && before==0 &&
+               reefStats.timeouts==1 && !reefStats.bad && !driver.CRCerror &&
+               sg<=510 && !(sg&1U)){
+                recoveredSG=1;
+                retryPhase=phaseName(leg.phase);
+            }
             if(!clean() || sg>510 || (sg&1U) || expired)return true;
             sampled=sent;
             // After a start on the stop the first 80 steps may have been lost.
@@ -336,7 +377,9 @@ bool reef_stepper_apply_parameters(const ReefServiceConfig &cfg){
 }
 bool reef_stepper_probe(){
     if(running || holding || ref.busy() || bridge.active())return false;
-    expired=false;reefStats={};
+    inSgRead=false;tripInRead=false;tripGap=0;tripReadPulses=0;
+    maxReadUs=0;maxIdleUs=0;haveRead=false;
+    expired=false;tripCode=0;reefStats={};recoveredSG=0;retryPhase="NONE";
     uart_ok=configure(1,250) && clean();
     if(uart_ok){
         uint8_t before=driver.IFCNT();
@@ -420,8 +463,9 @@ bool reef_reference_service(ReefController &app){
     }
     if(expired || !executor.service(ref,now)){
         const char *why=failureName();
+        const char *failedPhase=state;
         executor.abort(ref);bridge.abort(app,ref);reef_controller_off(&app);
-        fail(why);Serial.print("SG115 FAIL ");Serial.println(why);return true;
+        state=failedPhase;fail(why);Serial.print("SG115 FAIL ");Serial.println(why);return true;
     }
     if(ref.phase()==Phase::Ready){
         trusted=true;state="READY_HOLD";lastHealth=millis();
@@ -436,7 +480,7 @@ bool reef_reference_service(ReefController &app){
             reef_settings_set_last_commanded_deg(0);
         }else bridge.service(app,ref,millis());
         Serial.print("SG115 READY span=");Serial.print(ref.span());
-        Serial.print(" residual=");Serial.println(ref.last_residual());
+        Serial.print(" residual=");Serial.print(ref.last_residual());printDiagnostics();
     }
     return true;
 }

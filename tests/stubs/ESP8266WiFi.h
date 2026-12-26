@@ -1,9 +1,11 @@
 #pragma once
 #include "Arduino.h"
-constexpr int WIFI_AP_STA=3,WIFI_STA=1,WL_CONNECTED=3,WL_NO_SSID_AVAIL=1,WL_CONNECT_FAILED=4,ENC_TYPE_NONE=7;
+constexpr int WIFI_OFF=0,WIFI_AP_STA=3,WIFI_STA=1,WL_CONNECTED=3,WL_NO_SSID_AVAIL=1,WL_CONNECT_FAILED=4,ENC_TYPE_NONE=7;
 class IPAddress { public: String toString() const {return String("192.168.4.1");} };
 class ESP8266WiFiClass {
 public:
+  bool forceSleepBegin(){return true;}
+  int getMode() const{return WIFI_OFF;}
   int status() const{return WL_CONNECTED;}
   void mode(int){}
   void hostname(const char*){}

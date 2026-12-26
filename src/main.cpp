@@ -19,6 +19,11 @@
 
 namespace {
 ReefController controller = {};
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+bool benchOffline=false, benchReady=false;
+#else
+constexpr bool benchOffline=false;
+#endif
 constexpr uint32_t SERVICE_PERIOD_MS = 20U;
 constexpr uint32_t STATUS_PERIOD_MS = 5000U;
 constexpr size_t LINE_CAP = 96U;
@@ -54,6 +59,34 @@ void handle_serial_command(const char *line) {
             Serial.println("SG115 ABORT");
         }else Serial.println("SG115 busy: off cancels");
         return;
+    }
+#endif
+#if defined(REEFSWEEP_MOTOR_TMC2209)
+    if(!strcmp(line,"bench offline")){
+        if(controller.armed || controller.mode!=REEF_MODE_STOPPED || reef_stepper_report().referenced){
+            Serial.println("ERR: motor must be OFF");return;
+        }
+        if(!benchOffline){
+            benchOffline=true;
+            WiFi.persistent(false);
+            WiFi.setAutoReconnect(false);
+            benchReady=WiFi.forceSleepBegin() && WiFi.getMode()==WIFI_OFF;
+        }
+        Serial.println(benchReady && WiFi.getMode()==WIFI_OFF ?
+            "BENCH WIFI_OFF OK - USB only until reset" : "ERR: WiFi shutdown failed, reset required");
+        return;
+    }
+    if(benchOffline){
+        if(!strcmp(line,"net")){
+            Serial.println(benchReady && WiFi.getMode()==WIFI_OFF ?
+                "BENCH WIFI_OFF OK" : "ERR: reset required");return;
+        }
+        if(!strcmp(line,"home free")){
+            if(!benchReady || WiFi.getMode()!=WIFI_OFF){Serial.println("ERR: reset required");return;}
+        }else if(strcmp(line,"off") && strcmp(line,"status") && strcmp(line,"stop") &&
+                 strcmp(line,"!") && strcmp(line,"homecancel")){
+            Serial.println("BENCH: net, status, home free, off. Reset to exit.");return;
+        }
     }
 #endif
     if (strcmp(line, "save") == 0) {
@@ -255,6 +288,7 @@ void setup() {
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     // Never auto-resume a stepper sweep on boot: its absolute position is unknown.
     reef_settings_set_autostart(false);
+    Serial.println("USB: bench offline disables WiFi until reset. Motor stays OFF.");
     Serial.println("SG115 OFF. Check both stops and clear path before home free.");
 #else
     if (reef_settings_autostart()) {
@@ -278,14 +312,14 @@ void loop() {
     const uint32_t now = millis();
 #if defined(REEFSWEEP_MOTOR_TMC2209)
     if(reef_reference_service(controller)){
-        if(!reef_reference_fast())reef_network_loop();
+        if(!benchOffline && !reef_reference_fast())reef_network_loop();
         delay(0);
         return;
     }
 #endif
     if ((uint32_t)(now - last_service_ms) >= SERVICE_PERIOD_MS) {
         last_service_ms = now;
-        reef_network_profile_tick();
+        if(!benchOffline)reef_network_profile_tick();
         reef_controller_service(&controller);
 #if defined(REEFSWEEP_MOTOR_TMC2209)
         if (controller.mode == REEF_MODE_AUTO)
@@ -327,12 +361,12 @@ void loop() {
         reef_settings_request_save();
     }
     reef_settings_service(holding);
-    reef_network_loop();
+    if(!benchOffline)reef_network_loop();
 #if defined(REEFSWEEP_BOARD_D1_MINI)
     // Active LOW on D4/GPIO2. Connected: blue ON, with a 90-ms OFF pulse
     // every 3 seconds (heartbeat). AP-only: existing slow blink.
     // No delay: servo service and WiFi polling retain their timing.
-    const bool wifi_connected = WiFi.status() == WL_CONNECTED;
+    const bool wifi_connected = !benchOffline && WiFi.status() == WL_CONNECTED;
     if (wifi_connected) {
         if (!led_was_wifi_connected) led_wifi_connected_at_ms = now;
         led_was_wifi_connected = true;
@@ -341,7 +375,7 @@ void loop() {
                      reef_led_connected_illuminated(connected_elapsed) ? LOW : HIGH);
     } else {
         led_was_wifi_connected = false;
-        if (reef_network_ap_active())
+        if (!benchOffline && reef_network_ap_active())
             digitalWrite(LED_BUILTIN, ((now / 500U) & 1U) ? LOW : HIGH);
         else digitalWrite(LED_BUILTIN, HIGH);
     }

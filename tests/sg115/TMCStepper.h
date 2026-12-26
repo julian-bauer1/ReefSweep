@@ -1,3 +1,4 @@
+#include <reef_uart.h>
 struct TMC2209Stepper{
     bool CRCerror=false;
     unsigned bytesWritten=0;
@@ -11,7 +12,16 @@ struct TMC2209Stepper{
     unsigned GSTAT(){return 0;}
     int microsteps(){return 16;}
     uint8_t irun(){return 7;}
-    unsigned SG_RESULT(){return (pos<=thresholdPos || pos>=farStop)?0:40;}
+    unsigned inject=0;
+    unsigned SG_RESULT(){
+        if(inject){
+            if(inject==4){for(unsigned j=0;j<90 && enabled();++j)tick();}
+            else if(inject==3) ++reefStats.bad;
+            else reefStats.timeouts+=inject;
+            CRCerror=inject==2;
+            inject=0;
+        }
+        return (pos<=thresholdPos || pos>=farStop)?0:40;}
     void SGTHRS(unsigned){bytesWritten+=8;}
     void GSTAT(int){} void pdn_disable(bool){} void I_scale_analog(bool){}
     void mstep_reg_select(bool){} void toff(int){} void rms_current(int){}

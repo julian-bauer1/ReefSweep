@@ -28,8 +28,25 @@ int main(){
     assert(reef_controller_initialize(&c,&cfg,{clockNow,nullptr},reef_tmc2209_motor()));
     assert(!enabled() && !ref.busy() && !reef_controller_arm(&c));
     pos=1464;farStop=2936;
+    for(unsigned event : {1U,2U,3U,4U}){
+        pos=1464;assert(reef_stepper_begin_reference(true));
+        driver.inject=event;
+        if(event==1){
+            for(int j=0;j<8 && !recoveredSG;++j)stepBlock(c);
+            assert(recoveredSG==1 && running && !fault);
+            driver.inject=1; // second timeout must abort even if retried
+        }
+        run(c);
+        if(event==4)assert(tripCode==4 && tripInRead && tripGap==41 && tripReadPulses==25);
+        assert(!enabled() && fault && !trusted);
+        driver.CRCerror=false;
+        reef_controller_off(&c);
+    }
+    pos=1464;
     assert(reef_stepper_begin_reference());
+    driver.inject=1;
     run(c);
+    assert(recoveredSG==1 && reefStats.timeouts==1);
     assert(c.armed && trusted && enabled() && saved==2936 && pos==1464+4);
     assert(!reef_stepper_begin_reference() && !reef_stepper_probe());
     tick();assert(enabled() && early==1 && lastTimer==937500);
@@ -56,7 +73,7 @@ int main(){
     driver.CRCerror=false;
     pos=1464;assert(reef_stepper_begin_reference());stepBlock(c);
     for(int j=0;j<100 && running;j++)tick();
-    assert(expired && !enabled() && sent<=41);
+    assert(expired && !enabled() && sent<=41 && tripCode==4 && !tripInRead && tripGap==41);
     stepBlock(c);
     pos=1000;assert(reef_stepper_begin_reference());run(c);
     assert(!enabled() && fault && !trusted);
